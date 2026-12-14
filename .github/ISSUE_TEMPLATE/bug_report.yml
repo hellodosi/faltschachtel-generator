@@ -1,0 +1,70 @@
+name: "🐛 Bug-Meldung / Bug Report"
+description: "Ein Problem oder einen Fehler im Faltschachtel-Generator melden / Report a bug or unexpected behavior"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Bitte beschreibe das Problem so genau wie möglich (gerne auf Deutsch oder Englisch). Screenshots oder exportierte Dateien helfen enorm.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: "Beschreibung des Problems / Description"
+      description: "Was ist passiert? Was hättest du stattdessen erwartet?"
+      placeholder: "z. B. Bei 3D-Druck mit Sichtfenster fehlt eine Nut..."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: "Ausgabemodus / Output Mode"
+      options:
+        - "Papier / Karton (PDF)"
+        - "Plotter (SVG)"
+        - "3D-Druck (STL / 3MF)"
+        - "2D- / 3D-Vorschau"
+        - "Sonstiges / Other"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: box_style
+    attributes:
+      label: "Bauform / Box Style"
+      options:
+        - "Rundum-Faltung (Steckschachtel) / Wrap-around"
+        - "T-Faltung (Klappdeckel) / T-fold"
+        - "Beide / Nicht relevant"
+    validations:
+      required: false
+
+  - type: textarea
+    id: parameters
+    attributes:
+      label: "Verwendete Maße & Einstellungen / Parameters used"
+      description: "Welche Maße und Optionen waren eingestellt?"
+      placeholder: "L=50, B=50, H=60 mm, Materialdicke=1.2 mm, Format=Druckbett 256×256, Sichtfenster=aktiv..."
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Schritte zum Nachstellen / Steps to reproduce"
+      placeholder: |
+        1. Ausgabemodus auf ... stellen
+        2. Maße ... eingeben
+        3. Auf ... klicken
+    validations:
+      required: false
+
+  - type: input
+    id: environment
+    attributes:
+      label: "Browser & Betriebssystem / Browser & OS"
+      placeholder: "z. B. Chrome 131 auf Windows 11, Safari auf macOS, Slicer / Plotter-Software..."
+    validations:
+      required: false

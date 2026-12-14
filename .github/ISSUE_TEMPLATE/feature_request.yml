@@ -1,0 +1,49 @@
+name: "✨ Feature-Wunsch / Feature Request"
+description: "Eine neue Funktion, Schachtelform oder Verbesserung vorschlagen / Suggest a new feature or enhancement"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Du hast eine Idee für eine neue Schachtelform, ein Export-Format oder eine Verbesserung? Schreib sie gerne auf Deutsch oder Englisch!
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Bereich / Area"
+      options:
+        - "Neue Schachtelform / Geometrie"
+        - "Papier / Karton (PDF)"
+        - "Plotter / Laser (SVG)"
+        - "3D-Druck (STL / 3MF)"
+        - "Benutzeroberfläche / Vorschau"
+        - "Sonstiges / Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Anwendungsfall oder Problem / Use Case"
+      description: "Wofür möchtest du die Funktion nutzen oder welches Problem soll sie lösen?"
+      placeholder: "z. B. Ich möchte Schachteln mit Aufhängeloch (Euroloch) oder Schiebeschachteln erstellen..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: "Vorgeschlagene Lösung / Proposed Solution"
+      description: "Wie stellst du dir die Bedienung oder das Ergebnis vor?"
+      placeholder: "z. B. Eine zusätzliche Option im Bereich Details..."
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: "Zusätzlicher Kontext / Beispiele / Skizzen"
+      description: "Links, Fotos oder Skizzen kannst du hier einfach per Drag & Drop einfügen."
+    validations:
+      required: false

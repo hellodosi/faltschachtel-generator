@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "📦 Faltschachtel-Generator (Live Web-App)"
+    url: "https://hellodosi.github.io/faltschachtel-generator/"
+    about: "Direkt zur gehosteten Web-App auf GitHub Pages"
