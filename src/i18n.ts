@@ -143,6 +143,14 @@ export interface Translations {
 
   // PDF Footer
   pdfFooter: (L: number, B: number, H: number, idx: number, total: number) => string;
+
+  // Footer & Imprint Modal
+  btnIssue: string;
+  btnIssueTitle: string;
+  btnImprint: string;
+  imprintTitle: string;
+  imprintClose: string;
+  imprintBodyHtml: string;
 }
 
 const DE: Translations = {
@@ -262,6 +270,39 @@ const DE: Translations = {
 
   pdfFooter: (L, B, H, idx, total) =>
     `Faltschachtel ${L}×${B}×${H} mm  |  Teil ${idx}/${total}  |  100% / Tatsächliche Größe drucken`,
+
+  btnIssue: 'Problem / Idee melden',
+  btnIssueTitle: 'Neues Issue auf GitHub erstellen',
+  btnImprint: 'Impressum',
+  imprintTitle: 'Impressum & Datenschutz',
+  imprintClose: 'Schließen',
+  imprintBodyHtml: `
+    <h3>Angaben gemäß § 5 DDG</h3>
+    <p>
+      Privates, nicht-kommerzielles Open-Source-Projekt.<br />
+      Betreiber / Verantwortlicher: <strong>hellodosi</strong> (<a href="https://dosimo.de" target="_blank" rel="noopener noreferrer">dosimo.de</a>)<br />
+      Kontakt &amp; Projektseite: <a href="https://github.com/hellodosi/faltschachtel-generator" target="_blank" rel="noopener noreferrer">github.com/hellodosi/faltschachtel-generator</a>
+    </p>
+    <h3>Datenschutz (DSGVO)</h3>
+    <p>
+      Diese Web-App läuft <strong>vollständig lokal in deinem Browser</strong>. Alle Berechnungen
+      (2D-Schnittplan, PDF, SVG, STL, 3MF) erfolgen clientseitig — es werden keine Eingaben oder
+      Dateien an einen Server übertragen. Es werden keine Tracking-Dienste oder Cookies eingesetzt;
+      lediglich die gewählte Sprache und das Farbschema (Hell/Dunkel) werden lokal im
+      <code>localStorage</code> deines Browsers gespeichert.
+    </p>
+    <p>
+      Das Hosting dieser statischen Website erfolgt über <strong>GitHub Pages</strong> (GitHub, Inc.).
+      Beim Aufruf der Seite verarbeitet GitHub technisch notwendige Zugriffsdaten (z. B. IP-Adresse)
+      gemäß der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub-Datenschutzerklärung</a>.
+    </p>
+    <h3>Haftungsausschluss &amp; Lizenz</h3>
+    <p>
+      Die erzeugten Vorlagen und 3D-Dateien werden ohne Gewähr auf Maßhaltigkeit oder Eignung
+      für bestimmte Zwecke bereitgestellt. Bitte prüfe Maße und Druckeinstellungen vor dem
+      Drucken bzw. Schneiden.
+    </p>
+  `,
 };
 
 const EN: Translations = {
@@ -381,6 +422,37 @@ const EN: Translations = {
 
   pdfFooter: (L, B, H, idx, total) =>
     `Folding Box ${L}×${B}×${H} mm  |  Part ${idx}/${total}  |  Print at 100% / Actual Size`,
+
+  btnIssue: 'Report Issue / Idea',
+  btnIssueTitle: 'Open a new issue on GitHub',
+  btnImprint: 'Imprint',
+  imprintTitle: 'Imprint & Privacy',
+  imprintClose: 'Close',
+  imprintBodyHtml: `
+    <h3>Legal Notice</h3>
+    <p>
+      Private, non-commercial open-source project.<br />
+      Maintainer: <strong>hellodosi</strong> (<a href="https://dosimo.de" target="_blank" rel="noopener noreferrer">dosimo.de</a>)<br />
+      Project &amp; Contact: <a href="https://github.com/hellodosi/faltschachtel-generator" target="_blank" rel="noopener noreferrer">github.com/hellodosi/faltschachtel-generator</a>
+    </p>
+    <h3>Privacy Notice</h3>
+    <p>
+      This web app runs <strong>100% locally in your browser</strong>. All geometry calculations
+      and exports (PDF, SVG, STL, 3MF) happen client-side — no inputs or generated files are ever
+      sent to a server. No tracking tools or cookies are used; only your selected language and
+      theme preference are stored in your browser's <code>localStorage</code>.
+    </p>
+    <p>
+      This static website is hosted on <strong>GitHub Pages</strong> (GitHub, Inc.), which may
+      process standard technical access logs (e.g. IP address) in accordance with the
+      <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">GitHub Privacy Statement</a>.
+    </p>
+    <h3>Disclaimer</h3>
+    <p>
+      Generated templates and 3D files are provided "as is" without warranty of any kind.
+      Please verify dimensions and printer/cutter settings before printing or cutting.
+    </p>
+  `,
 };
 
 export const I18N: Record<Lang, Translations> = { de: DE, en: EN };

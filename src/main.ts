@@ -101,6 +101,12 @@ const btnPDF = document.getElementById('btn-export-pdf') as HTMLButtonElement;
 const btnSVG = document.getElementById('btn-export-svg') as HTMLButtonElement;
 const btnSTL = document.getElementById('btn-export-stl') as HTMLButtonElement;
 const btn3MF = document.getElementById('btn-export-3mf') as HTMLButtonElement;
+const btnGithubIssue = document.getElementById('btn-github-issue') as HTMLAnchorElement;
+const btnImprint = document.getElementById('btn-imprint') as HTMLButtonElement;
+const imprintModal = document.getElementById('imprint-modal') as HTMLElement;
+const imprintModalBody = document.getElementById('imprint-modal-body') as HTMLElement;
+const btnImprintClose = document.getElementById('btn-imprint-close') as HTMLButtonElement;
+const btnImprintCloseX = document.getElementById('btn-imprint-close-x') as HTMLButtonElement;
 
 // ----------------------------------------------------------------------------
 // i18n anwenden
@@ -140,6 +146,8 @@ function applyLanguage(): void {
   btnZoomOut.title = tr.zoomOut;
   btnZoomIn.title = tr.zoomIn;
   colorInput3D.title = tr.colorCustom;
+  btnGithubIssue.title = tr.btnIssueTitle;
+  imprintModalBody.innerHTML = tr.imprintBodyHtml;
 
   const pdfSwatchTitles = [tr.swatchLightGray, tr.swatchMidGray, tr.swatchBlack, tr.swatchMagenta];
   pdfSwatchButtons.forEach((b, i) => { if (pdfSwatchTitles[i]) b.title = pdfSwatchTitles[i]; });
@@ -658,6 +666,24 @@ form.addEventListener('change', () => {
 
 btnResetCam.addEventListener('click', () => {
   viewer3D?.resetCamera();
+});
+
+// Impressum Modal
+function closeImprint(): void {
+  imprintModal.classList.add('hidden');
+}
+btnImprint.addEventListener('click', () => {
+  imprintModal.classList.remove('hidden');
+});
+btnImprintClose.addEventListener('click', closeImprint);
+btnImprintCloseX.addEventListener('click', closeImprint);
+imprintModal.addEventListener('click', (e) => {
+  if (e.target === imprintModal) closeImprint();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !imprintModal.classList.contains('hidden')) {
+    closeImprint();
+  }
 });
 
 // Exporte
