@@ -1,5 +1,9 @@
 export type Unit = 'mm' | 'cm' | 'inch';
 
+export type BoxStyle = 'wrap' | 't_fold';
+
+export type BottomStyle = 'tuck' | 'glued';
+
 export type OutputTarget = 'paper' | 'plotter' | '3d';
 
 export type PlotterFoldMode = 'perforate' | 'score' | 'none';
@@ -196,6 +200,8 @@ export function defaultPresetForTarget(target: OutputTarget): PagePreset {
 }
 
 export interface BoxParams {
+  boxStyle: BoxStyle;
+  bottomStyle: BottomStyle;
   unit: Unit;
   length: number;
   width: number;
@@ -242,6 +248,8 @@ export interface BoxParams {
 
 /** Alle Maße normalisiert in Millimetern */
 export interface BoxConfigMM {
+  boxStyle: BoxStyle;
+  bottomStyle: BottomStyle;
   L: number;
   B: number;
   H: number;
@@ -311,6 +319,8 @@ export interface PageInfo {
 }
 
 export const DEFAULT_PARAMS: BoxParams = {
+  boxStyle: 'wrap',
+  bottomStyle: 'tuck',
   unit: 'mm',
   length: 50,
   width: 50,
@@ -360,6 +370,8 @@ export function paramsToConfigMM(p: BoxParams): BoxConfigMM {
   const s = unitToMM(p.unit);
   const glue = Math.max(0, p.glueWidth * s);
   return {
+    boxStyle: p.boxStyle,
+    bottomStyle: p.bottomStyle,
     L: Math.max(5, p.length * s),
     B: Math.max(5, p.width * s),
     H: Math.max(5, p.height * s),

@@ -39,6 +39,13 @@ export interface Translations {
   secPage3D: string;
 
   // Output modes
+  secBoxStyle: string;
+  boxStyleLabel: string;
+  boxStyleWrap: string;
+  boxStyleTFold: string;
+  bottomStyleLabel: string;
+  bottomStyleTuck: string;
+  bottomStyleGlued: string;
   modePaper: string;
   modePlotter: string;
   mode3D: string;
@@ -183,6 +190,13 @@ const DE: Translations = {
   secPagePlotter: 'Plotter-Matte / Format',
   secPage3D: 'Druckbett / 3D-Drucker',
 
+  secBoxStyle: 'Bauform',
+  boxStyleLabel: 'Faltart',
+  boxStyleWrap: 'Rundum-Faltung (Steckschachtel)',
+  boxStyleTFold: 'T-Faltung (Klappdeckel)',
+  bottomStyleLabel: 'Bodenart',
+  bottomStyleTuck: 'Steckboden (wie Deckel)',
+  bottomStyleGlued: 'Geklebter Boden',
   modePaper: 'Papier / Karton',
   modePlotter: 'Plotter',
   mode3D: '3D-Druck',
@@ -346,6 +360,13 @@ const EN: Translations = {
   secPagePlotter: 'Plotter Mat / Size',
   secPage3D: 'Build Plate / 3D Printer',
 
+  secBoxStyle: 'Box Style',
+  boxStyleLabel: 'Folding style',
+  boxStyleWrap: 'Wrap-around (Tuck-end box)',
+  boxStyleTFold: 'T-fold (Hinged lid)',
+  bottomStyleLabel: 'Bottom style',
+  bottomStyleTuck: 'Tuck bottom (same as lid)',
+  bottomStyleGlued: 'Glued bottom',
   modePaper: 'Paper / Card',
   modePlotter: 'Plotter',
   mode3D: '3D Print',

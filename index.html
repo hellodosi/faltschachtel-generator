@@ -48,6 +48,25 @@
             <p class="hint" id="mode-hint"></p>
           </section>
 
+          <!-- Bauform -->
+          <section class="section">
+            <h2 class="section-title" data-i18n="secBoxStyle">Bauform</h2>
+            <div class="row">
+              <label for="boxStyle" data-i18n="boxStyleLabel">Faltart</label>
+              <select id="boxStyle" name="boxStyle">
+                <option value="wrap" data-i18n="boxStyleWrap" selected>Rundum-Faltung (Steckschachtel)</option>
+                <option value="t_fold" data-i18n="boxStyleTFold">T-Faltung (Klappdeckel)</option>
+              </select>
+            </div>
+            <div class="row" id="row-bottom-style">
+              <label for="bottomStyle" data-i18n="bottomStyleLabel">Bodenart</label>
+              <select id="bottomStyle" name="bottomStyle">
+                <option value="tuck" data-i18n="bottomStyleTuck" selected>Steckboden (wie Deckel)</option>
+                <option value="glued" data-i18n="bottomStyleGlued">Geklebter Boden</option>
+              </select>
+            </div>
+          </section>
+
           <!-- Maße & Einheit -->
           <section class="section">
             <h2 class="section-title" data-i18n="secDimensions">Maße &amp; Einheit</h2>

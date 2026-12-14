@@ -17,6 +17,9 @@ import {
   tuckFlapPolygon,
   windowCutoutPolygon,
   windowEffectiveDims,
+  wrapBottomGlueFlapPolygon,
+  wrapBottomPocketPolygon,
+  wrapDustFlapPolygon,
 } from './boxGeometry';
 import {
   clipSegmentToBBox,
@@ -80,9 +83,87 @@ function buildPanelCrossSection(
   id: PanelId,
   cfg: BoxConfigMM
 ): CrossSection {
-  const { L, B, H, thumbD, tuck, glue, glueAngle, cornerR } = cfg;
+  const { L, B, H, thumbD, tuck, glue, glueAngle, cornerR, boxStyle, bottomStyle } = cfg;
   const clr = flapClearance(cfg);
 
+  if (boxStyle === 'wrap') {
+    if (id === PANEL_LEFT) {
+      const parts: CrossSection[] = [
+        csFromPoly(m, rectPolygon(0, 0, B, H)),
+        csFromPoly(m, wrapDustFlapPolygon(cfg, 0, H, 1)),
+        csFromPoly(
+          m,
+          bottomStyle === 'tuck'
+            ? wrapDustFlapPolygon(cfg, 0, 0, -1)
+            : wrapBottomGlueFlapPolygon(cfg, 0)
+        ),
+      ];
+      if (glue > 0.2) {
+        parts.push(csFromPoly(m, trapezoidTabPoints([0, 0], [0, H], glue, glueAngle, -1)));
+      }
+      const merged = m.CrossSection.union(parts);
+      parts.forEach((p) => p.delete());
+      return merged;
+    }
+
+    if (id === PANEL_FRONT) {
+      const parts: CrossSection[] = [
+        csFromPoly(m, rectPolygon(B, 0, L, H)),     // Vorderseite
+        csFromPoly(m, rectPolygon(B, H, L, B)),     // Deckel oben
+        csFromPoly(m, rectPolygon(B, -B, L, B)),    // Boden unten
+      ];
+      if (tuck > 0.2) {
+        parts.push(csFromPoly(m, tuckFlapPolygon(B, L, H + B, tuck, cornerR, clr, 1)));
+        if (bottomStyle === 'tuck') {
+          parts.push(csFromPoly(m, tuckFlapPolygon(B, L, -B, tuck, cornerR, clr, -1)));
+        }
+      }
+      let merged = m.CrossSection.union(parts);
+      parts.forEach((p) => p.delete());
+
+      const winPoly = windowCutoutPolygon(cfg);
+      if (winPoly) {
+        const hole = csFromPoly(m, winPoly);
+        const next = merged.subtract(hole);
+        merged.delete();
+        hole.delete();
+        merged = next;
+      }
+      return merged;
+    }
+
+    if (id === PANEL_RIGHT) {
+      const x0 = B + L;
+      const parts: CrossSection[] = [
+        csFromPoly(m, rectPolygon(x0, 0, B, H)),
+        csFromPoly(m, wrapDustFlapPolygon(cfg, x0, H, 1)),
+        csFromPoly(
+          m,
+          bottomStyle === 'tuck'
+            ? wrapDustFlapPolygon(cfg, x0, 0, -1)
+            : wrapBottomGlueFlapPolygon(cfg, x0)
+        ),
+      ];
+      const merged = m.CrossSection.union(parts);
+      parts.forEach((p) => p.delete());
+      return merged;
+    }
+
+    // PANEL_BACK (Rückwand mit Daumenloch oben)
+    const x0 = 2 * B + L;
+    let cs = csFromPoly(m, rectPolygon(x0, 0, L, H));
+    if (thumbD > 0.2) {
+      const rThumb = Math.min(thumbD / 2, L / 2 - 1, H * 0.45);
+      const hole = csFromPoly(m, circlePolygon(x0 + L / 2, H, rThumb, 48));
+      const next = cs.subtract(hole);
+      cs.delete();
+      hole.delete();
+      cs = next;
+    }
+    return cs;
+  }
+
+  // ---- T-Faltung (t_fold) ----
   if (id === PANEL_FRONT) {
     let cs = csFromPoly(m, rectPolygon(0, 0, L, H));
     if (thumbD > 0.2) {
@@ -144,7 +225,7 @@ function buildPanelCrossSection(
   // PANEL_LID
   const parts: CrossSection[] = [csFromPoly(m, rectPolygon(0, -2 * B - H, L, B))];
   if (tuck > 0.2) {
-    parts.push(csFromPoly(m, tuckFlapPolygon(L, -2 * B - H, tuck, cornerR, clr)));
+    parts.push(csFromPoly(m, tuckFlapPolygon(0, L, -2 * B - H, tuck, cornerR, clr, -1)));
   }
   const merged = m.CrossSection.union(parts);
   parts.forEach((p) => p.delete());
@@ -491,48 +572,82 @@ export function buildTile3DMesh(
       }
     }
 
-    // B) Reguläre Klebelaschen (seitliche + Bodenlaschen) & Empfangs-Nuten
+    // B) Reguläre Klebelaschen & Empfangs-Nuten
     if (cfg.joineryMode3D === 'alle') {
-      const { L, B, H, glue, glueAngle } = cfg;
-      if (panels.includes(PANEL_LEFT)) {
-        if (glue > 0.2) {
+      const { L, B, H, glue, glueAngle, boxStyle, bottomStyle } = cfg;
+      if (boxStyle === 'wrap') {
+        // 1 einzige Seiten-Klebelasche links an PANEL_LEFT -> Nut rechts an PANEL_BACK
+        if (panels.includes(PANEL_LEFT) && glue > 0.2) {
           addOffsetExtrude(
-            trapezoidTabPoints([-B, 0], [-B, H], glue, glueAngle, -1),
+            trapezoidTabPoints([0, 0], [0, H], glue, glueAngle, -1),
             0.02,
             tabT,
             actualT - tabT + eps
           );
         }
-        addOffsetExtrude(bottomFlapPolygon(cfg, -1), 0.02, tabT, actualT - tabT + eps);
-      }
-      if (panels.includes(PANEL_RIGHT)) {
-        if (glue > 0.2) {
+        if (panels.includes(PANEL_BACK) && glue > 0.2) {
           addOffsetExtrude(
-            trapezoidTabPoints([L + B, 0], [L + B, H], glue, glueAngle, 1),
-            0.02,
-            tabT,
-            actualT - tabT + eps
+            trapezoidTabPoints([2 * B + 2 * L, 0], [2 * B + 2 * L, H], glue, glueAngle, -1),
+            clr,
+            actualT - tabT,
+            tabT + eps
           );
         }
-        addOffsetExtrude(bottomFlapPolygon(cfg, 1), 0.02, tabT, actualT - tabT + eps);
-      }
-      if (panels.includes(PANEL_BACK) && glue > 0.2) {
-        addOffsetExtrude(
-          trapezoidTabPoints([0, -B - H], [0, -B], glue, glueAngle, 1),
-          clr,
-          actualT - tabT,
-          tabT + eps
-        );
-        addOffsetExtrude(
-          trapezoidTabPoints([L, -B - H], [L, -B], glue, glueAngle, -1),
-          clr,
-          actualT - tabT,
-          tabT + eps
-        );
-      }
-      if (panels.includes(PANEL_BOTTOM)) {
-        addOffsetExtrude(bottomFlapPocketPolygon(cfg, -1), clr, actualT - tabT, tabT + eps);
-        addOffsetExtrude(bottomFlapPocketPolygon(cfg, 1), clr, actualT - tabT, tabT + eps);
+        // Falls geklebter Boden: Boden-Klebelaschen an PANEL_LEFT/RIGHT -> Nuten im Boden von PANEL_FRONT
+        if (bottomStyle === 'glued') {
+          if (panels.includes(PANEL_LEFT)) {
+            addOffsetExtrude(wrapBottomGlueFlapPolygon(cfg, 0), 0.02, tabT, actualT - tabT + eps);
+          }
+          if (panels.includes(PANEL_RIGHT)) {
+            addOffsetExtrude(wrapBottomGlueFlapPolygon(cfg, B + L), 0.02, tabT, actualT - tabT + eps);
+          }
+          if (panels.includes(PANEL_FRONT)) {
+            addOffsetExtrude(wrapBottomPocketPolygon(cfg, -1), clr, actualT - tabT, tabT + eps);
+            addOffsetExtrude(wrapBottomPocketPolygon(cfg, 1), clr, actualT - tabT, tabT + eps);
+          }
+        }
+      } else {
+        // t_fold: 2 seitliche Klebelaschen + 2 Bodenlaschen
+        if (panels.includes(PANEL_LEFT)) {
+          if (glue > 0.2) {
+            addOffsetExtrude(
+              trapezoidTabPoints([-B, 0], [-B, H], glue, glueAngle, -1),
+              0.02,
+              tabT,
+              actualT - tabT + eps
+            );
+          }
+          addOffsetExtrude(bottomFlapPolygon(cfg, -1), 0.02, tabT, actualT - tabT + eps);
+        }
+        if (panels.includes(PANEL_RIGHT)) {
+          if (glue > 0.2) {
+            addOffsetExtrude(
+              trapezoidTabPoints([L + B, 0], [L + B, H], glue, glueAngle, 1),
+              0.02,
+              tabT,
+              actualT - tabT + eps
+            );
+          }
+          addOffsetExtrude(bottomFlapPolygon(cfg, 1), 0.02, tabT, actualT - tabT + eps);
+        }
+        if (panels.includes(PANEL_BACK) && glue > 0.2) {
+          addOffsetExtrude(
+            trapezoidTabPoints([0, -B - H], [0, -B], glue, glueAngle, 1),
+            clr,
+            actualT - tabT,
+            tabT + eps
+          );
+          addOffsetExtrude(
+            trapezoidTabPoints([L, -B - H], [L, -B], glue, glueAngle, -1),
+            clr,
+            actualT - tabT,
+            tabT + eps
+          );
+        }
+        if (panels.includes(PANEL_BOTTOM)) {
+          addOffsetExtrude(bottomFlapPocketPolygon(cfg, -1), clr, actualT - tabT, tabT + eps);
+          addOffsetExtrude(bottomFlapPocketPolygon(cfg, 1), clr, actualT - tabT, tabT + eps);
+        }
       }
     }
 
@@ -687,8 +802,8 @@ export function buildFoldedBoxMeshes(
   // 7. Einstecklasche lokal [0..L] x [0..tuck] (Y=0 ist Falzkante, Y=+tuck ist abgerundete Spitze)
   let tuckFlap: MeshData3D | null = null;
   if (tuck > 0.2) {
-    // tuckFlapPolygon geht von yTop=0 nach -tuck -> Y spiegeln auf [0..+tuck]
-    const rawTuck = tuckFlapPolygon(L, 0, tuck, cornerR, clr)
+    // tuckFlapPolygon geht von yEdge=0 nach -tuck -> Y spiegeln auf [0..+tuck]
+    const rawTuck = tuckFlapPolygon(0, L, 0, tuck, cornerR, clr, -1)
       .map(([x, y]): Vec2 => [x, -y])
       .reverse();
     tuckFlap = extrudePoly(rawTuck);

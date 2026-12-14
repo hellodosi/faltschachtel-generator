@@ -125,43 +125,109 @@ export function roundedRectPolygon(
   return ensureCCW(pts);
 }
 
-/** Abgerundete Einstecklasche unten am Deckel (oben scharf, unten abgerundet). */
+/** Abgerundete Einstecklasche: dirY = -1 nach unten (-Y), dirY = 1 nach oben (+Y). */
 export function tuckFlapPolygon(
+  xStart: number,
   L: number,
-  yTop: number,
+  yEdge: number,
   tuckH: number,
   cornerR: number,
   clr: number,
+  dirY: -1 | 1 = -1,
   arcSegs = 14
 ): Vec2[] {
   const w = Math.max(2, L - 2 * clr);
   const r = Math.max(0, Math.min(cornerR, tuckH - 0.1, w / 2 - 0.1));
-  const x0 = clr;
-  const x1 = L - clr;
-  const yBot = yTop - tuckH;
+  const x0 = xStart + clr;
+  const x1 = xStart + L - clr;
+  const yTip = yEdge + dirY * tuckH;
 
   if (r <= 0.1) {
     return ensureCCW([
-      [x0, yTop],
-      [x0, yBot],
-      [x1, yBot],
-      [x1, yTop],
+      [x0, yEdge],
+      [x0, yTip],
+      [x1, yTip],
+      [x1, yEdge],
     ]);
   }
 
-  const pts: Vec2[] = [[x0, yTop]];
-  // Unten links Bogen (PI -> 3*PI/2)
-  for (let i = 0; i <= arcSegs; i++) {
-    const a = Math.PI + (i / arcSegs) * (Math.PI / 2);
-    pts.push([x0 + r + Math.cos(a) * r, yBot + r + Math.sin(a) * r]);
+  const pts: Vec2[] = [[x0, yEdge]];
+  if (dirY < 0) {
+    for (let i = 0; i <= arcSegs; i++) {
+      const a = Math.PI + (i / arcSegs) * (Math.PI / 2);
+      pts.push([x0 + r + Math.cos(a) * r, yTip + r + Math.sin(a) * r]);
+    }
+    for (let i = 0; i <= arcSegs; i++) {
+      const a = (3 * Math.PI) / 2 + (i / arcSegs) * (Math.PI / 2);
+      pts.push([x1 - r + Math.cos(a) * r, yTip + r + Math.sin(a) * r]);
+    }
+  } else {
+    for (let i = 0; i <= arcSegs; i++) {
+      const a = Math.PI - (i / arcSegs) * (Math.PI / 2);
+      pts.push([x0 + r + Math.cos(a) * r, yTip - r + Math.sin(a) * r]);
+    }
+    for (let i = 0; i <= arcSegs; i++) {
+      const a = Math.PI / 2 - (i / arcSegs) * (Math.PI / 2);
+      pts.push([x1 - r + Math.cos(a) * r, yTip - r + Math.sin(a) * r]);
+    }
   }
-  // Unten rechts Bogen (3*PI/2 -> 2*PI)
-  for (let i = 0; i <= arcSegs; i++) {
-    const a = (3 * Math.PI) / 2 + (i / arcSegs) * (Math.PI / 2);
-    pts.push([x1 - r + Math.cos(a) * r, yBot + r + Math.sin(a) * r]);
-  }
-  pts.push([x1, yTop]);
+  pts.push([x1, yEdge]);
   return ensureCCW(pts);
+}
+
+/** Symmetrische Staublasche für Rundum-Faltung an xStart..xStart+B, yEdge, nach +Y (dirY=1) oder -Y (dirY=-1). */
+export function wrapDustFlapPolygon(
+  cfg: BoxConfigMM,
+  xStart: number,
+  yEdge: number,
+  dirY: 1 | -1
+): Vec2[] {
+  const B = cfg.B;
+  const dh = dustFlapH(cfg);
+  const clr = flapClearance(cfg);
+  const inset = Math.min(B * 0.2, dh * 0.35);
+  const neck = Math.min(dh * 0.22, 4);
+
+  return ensureCCW([
+    [xStart + clr, yEdge],
+    [xStart + B - clr, yEdge],
+    [xStart + B - clr, yEdge + dirY * neck],
+    [xStart + B - clr - inset, yEdge + dirY * dh],
+    [xStart + clr + inset, yEdge + dirY * dh],
+    [xStart + clr, yEdge + dirY * neck],
+  ]);
+}
+
+/** Boden-Klebelasche für Rundum-Faltung (wenn bottomStyle === 'glued') an xStart..xStart+B, y=0 nach -Y. */
+export function wrapBottomGlueFlapPolygon(cfg: BoxConfigMM, xStart: number): Vec2[] {
+  const B = cfg.B;
+  const bh = bottomFlapH(cfg);
+  const clr = flapClearance(cfg);
+  const chamfer = Math.min(clr * 1.5, bh * 0.25);
+
+  return ensureCCW([
+    [xStart + clr, 0],
+    [xStart + B - clr, 0],
+    [xStart + B - clr - chamfer, -bh],
+    [xStart + clr + chamfer, -bh],
+  ]);
+}
+
+/** 3D-Bodenlaschen-Nut im Boden der Rundum-Faltung (PANEL_FRONT, x in [B, B+L], y in [-B, 0]). */
+export function wrapBottomPocketPolygon(cfg: BoxConfigMM, side: -1 | 1): Vec2[] {
+  const { L, B } = cfg;
+  const bh = bottomFlapH(cfg);
+  const clr = flapClearance(cfg);
+  const chamfer = Math.min(clr * 1.5, bh * 0.25);
+
+  const ptsLeft: Vec2[] = [
+    [B, -B + clr],
+    [B, -clr],
+    [B + bh, -clr - chamfer],
+    [B + bh, -B + clr + chamfer],
+  ];
+  const raw = side < 0 ? ptsLeft : ptsLeft.map(([x, y]): Vec2 => [2 * B + L - x, y]);
+  return ensureCCW(raw);
 }
 
 export function dustFlapPolygon(cfg: BoxConfigMM, side: -1 | 1): Vec2[] {
@@ -220,13 +286,21 @@ export function bottomFlapPocketPolygon(cfg: BoxConfigMM, side: -1 | 1): Vec2[] 
 }
 
 // ----------------------------------------------------------------------------
-// Sichtfenster auf der Vorderseite (PANEL_BACK, gegenüber Daumenloch)
+// Sichtfenster auf der Vorderseite:
+//   - Bei 'wrap':   in PANEL_FRONT (x in [B, B+L], y in [0, H]) -> keine Klebelaschen, schmaler Rand!
+//   - Bei 't_fold': in PANEL_BACK  (x in [0, L], y in [-B-H, -B]) -> Rand für Klebelaschen!
 // ----------------------------------------------------------------------------
 export function windowMinMarginX(cfg: BoxConfigMM): number {
+  if (cfg.boxStyle === 'wrap') {
+    return Math.max(4.0, cfg.matT * 2.5);
+  }
   return Math.max(4.0, cfg.glue + Math.max(2.0, cfg.matT));
 }
 
 export function windowMinMarginY(cfg: BoxConfigMM): number {
+  if (cfg.boxStyle === 'wrap') {
+    return Math.max(4.0, cfg.matT * 2.5);
+  }
   return Math.max(4.0, Math.max(cfg.glue, cfg.seamGlue) + Math.max(2.0, cfg.matT));
 }
 
@@ -260,18 +334,55 @@ export function windowCutoutPolygon(cfg: BoxConfigMM): Vec2[] | null {
   if (!cfg.windowEnabled) return null;
   const { w, h, r, oy } = windowEffectiveDims(cfg);
   if (w <= 1.0 || h <= 1.0) return null;
+  if (cfg.boxStyle === 'wrap') {
+    const cx = cfg.B + cfg.L / 2;
+    const cy = cfg.H / 2 + oy;
+    return roundedRectPolygon(cx, cy, w, h, r);
+  }
   const cx = cfg.L / 2;
   const cy = -cfg.B - cfg.H / 2 - oy;
   return roundedRectPolygon(cx, cy, w, h, r);
 }
 
 // ----------------------------------------------------------------------------
-// Falzlinien & Bounding-Boxen
+// Falzlinien & Bounding-Boxen (für beide Bauformen 'wrap' und 't_fold')
 // ----------------------------------------------------------------------------
 export function panelInternalFolds(id: PanelId, cfg: BoxConfigMM): Segment2D[] {
-  const { L, B, H, tuck, glue } = cfg;
+  const { L, B, H, tuck, glue, boxStyle, bottomStyle } = cfg;
   const clr = flapClearance(cfg);
 
+  if (boxStyle === 'wrap') {
+    if (id === PANEL_LEFT) {
+      const res: Segment2D[] = [
+        [[clr, H], [B - clr, H]],
+        [[clr, 0], [B - clr, 0]],
+      ];
+      if (glue > 0.2) res.push([[0, 0], [0, H]]);
+      return res;
+    }
+    if (id === PANEL_FRONT) {
+      const res: Segment2D[] = [
+        [[B, H], [B + L, H]],
+        [[B, 0], [B + L, 0]],
+      ];
+      if (tuck > 0.2) {
+        res.push([[B + clr, H + B], [B + L - clr, H + B]]);
+        if (bottomStyle === 'tuck') {
+          res.push([[B + clr, -B], [B + L - clr, -B]]);
+        }
+      }
+      return res;
+    }
+    if (id === PANEL_RIGHT) {
+      return [
+        [[B + L + clr, H], [2 * B + L - clr, H]],
+        [[B + L + clr, 0], [2 * B + L - clr, 0]],
+      ];
+    }
+    return [];
+  }
+
+  // t_fold
   if (id === PANEL_LEFT) {
     const res: Segment2D[] = [
       [[-B, H], [-clr, H]],
@@ -295,8 +406,16 @@ export function panelInternalFolds(id: PanelId, cfg: BoxConfigMM): Segment2D[] {
 }
 
 export function jointFoldLine(a: PanelId, b: PanelId, cfg: BoxConfigMM): Segment2D | null {
-  const { L, B, H } = cfg;
+  const { L, B, H, boxStyle } = cfg;
   const has = (x: PanelId, y: PanelId) => (a === x && b === y) || (a === y && b === x);
+
+  if (boxStyle === 'wrap') {
+    if (has(PANEL_LEFT, PANEL_FRONT)) return [[B, 0], [B, H]];
+    if (has(PANEL_FRONT, PANEL_RIGHT)) return [[B + L, 0], [B + L, H]];
+    if (has(PANEL_RIGHT, PANEL_BACK)) return [[2 * B + L, 0], [2 * B + L, H]];
+    return null;
+  }
+
   if (has(PANEL_LEFT, PANEL_FRONT)) return [[0, 0], [0, H]];
   if (has(PANEL_FRONT, PANEL_RIGHT)) return [[L, 0], [L, H]];
   if (has(PANEL_FRONT, PANEL_BOTTOM)) return [[0, 0], [L, 0]];
@@ -306,9 +425,26 @@ export function jointFoldLine(a: PanelId, b: PanelId, cfg: BoxConfigMM): Segment
 }
 
 export function panelBBox(id: PanelId, cfg: BoxConfigMM): BBox {
-  const { L, B, H, tuck, glue } = cfg;
+  const { L, B, H, tuck, glue, boxStyle, bottomStyle } = cfg;
   const dh = dustFlapH(cfg);
   const bh = bottomFlapH(cfg);
+
+  if (boxStyle === 'wrap') {
+    const sideBot = bottomStyle === 'tuck' ? dh : bh;
+    const frontBot = B + (bottomStyle === 'tuck' ? tuck : 0);
+    switch (id) {
+      case PANEL_LEFT:
+        return [-glue, -sideBot, B, H + dh];
+      case PANEL_FRONT:
+        return [B, -frontBot, B + L, H + B + tuck];
+      case PANEL_RIGHT:
+        return [B + L, -sideBot, 2 * B + L, H + dh];
+      case PANEL_BACK:
+        return [2 * B + L, 0, 2 * B + 2 * L, H];
+      default:
+        return [0, 0, 0, 0];
+    }
+  }
 
   switch (id) {
     case PANEL_FRONT:

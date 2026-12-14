@@ -71,6 +71,7 @@ const windowWidthInput = document.getElementById('windowWidth') as HTMLInputElem
 const windowHeightInput = document.getElementById('windowHeight') as HTMLInputElement;
 const windowOffsetYInput = document.getElementById('windowOffsetY') as HTMLInputElement;
 const modeHint = document.getElementById('mode-hint') as HTMLElement;
+const rowBottomStyle = document.getElementById('row-bottom-style') as HTMLElement;
 const sectionPDF = document.getElementById('section-pdf') as HTMLElement;
 const sectionPlotter = document.getElementById('section-plotter') as HTMLElement;
 const plotterPerfFields = document.getElementById('plotter-perf-fields') as HTMLElement;
@@ -288,6 +289,8 @@ function readFormParams(): BoxParams {
   const target = (fd.get('outputTarget') as OutputTarget) || 'paper';
 
   return {
+    boxStyle: (fd.get('boxStyle') as BoxParams['boxStyle']) || 'wrap',
+    bottomStyle: (fd.get('bottomStyle') as BoxParams['bottomStyle']) || 'tuck',
     unit: (fd.get('unit') as Unit) || 'mm',
     length: num('length', 50),
     width: num('width', 50),
@@ -380,6 +383,7 @@ function updateUIState(): void {
   const is3D = p.outputTarget === '3d';
 
   // Formular-Sektionen
+  rowBottomStyle.classList.toggle('hidden', p.boxStyle !== 'wrap');
   windowFields.classList.toggle('hidden', !p.windowEnabled);
   customPageFields.classList.toggle('hidden', p.pagePreset !== 'Benutzerdefiniert');
   sectionPDF.classList.toggle('hidden', !isPaper);
