@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Faltschachtel-Generator — PDF, SVG, STL &amp; 3MF</title>
+  </head>
+  <body>
+    <div id="app">
+      <aside class="sidebar">
+        <header class="brand">
+          <div class="brand-title">Faltschachtel-Generator</div>
+          <div class="brand-sub">Papierdruck (PDF) · Plotter (SVG) · 3D-Druck (STL / 3MF)</div>
+        </header>
+
+        <form id="params-form" class="form" autocomplete="off">
+          <!-- Ausgabemodus -->
+          <section class="section">
+            <h2 class="section-title">Ausgabemodus</h2>
+            <div class="segmented" id="output-target-group">
+              <label class="seg-btn">
+                <input type="radio" name="outputTarget" value="paper" checked />
+                <span>Papier / Karton</span>
+              </label>
+              <label class="seg-btn">
+                <input type="radio" name="outputTarget" value="plotter" />
+                <span>Plotter</span>
+              </label>
+              <label class="seg-btn">
+                <input type="radio" name="outputTarget" value="3d" />
+                <span>3D-Druck</span>
+              </label>
+            </div>
+            <p class="hint" id="mode-hint">
+              Bodenlaschen verdoppeln den Boden automatisch (je 50 %).
+            </p>
+          </section>
+
+          <!-- Maße & Einheit -->
+          <section class="section">
+            <h2 class="section-title">Maße &amp; Einheit</h2>
+            <div class="row">
+              <label>Einheit</label>
+              <div class="radio-inline">
+                <label><input type="radio" name="unit" value="mm" checked /> mm</label>
+                <label><input type="radio" name="unit" value="cm" /> cm</label>
+                <label><input type="radio" name="unit" value="inch" /> inch</label>
+              </div>
+            </div>
+            <div class="row">
+              <label for="length">Länge</label>
+              <div class="input-unit">
+                <input id="length" name="length" type="number" step="1" min="5" value="50" />
+                <span class="u-label">mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="width">Breite</label>
+              <div class="input-unit">
+                <input id="width" name="width" type="number" step="1" min="5" value="50" />
+                <span class="u-label">mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="height">Höhe</label>
+              <div class="input-unit">
+                <input id="height" name="height" type="number" step="1" min="5" value="60" />
+                <span class="u-label">mm</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Details & Laschen -->
+          <section class="section">
+            <h2 class="section-title">Details &amp; Laschen</h2>
+            <div class="row">
+              <label for="thumbDiameter">Daumenlochdurchmesser</label>
+              <div class="input-unit">
+                <input id="thumbDiameter" name="thumbDiameter" type="number" step="1" min="0" value="15" />
+                <span class="u-label">mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="tuckFlap">Einstecklaschengröße</label>
+              <div class="input-unit">
+                <input id="tuckFlap" name="tuckFlap" type="number" step="1" min="0" value="15" />
+                <span class="u-label">mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="glueWidth">Klebeflächengröße</label>
+              <div class="input-unit">
+                <input id="glueWidth" name="glueWidth" type="number" step="0.5" min="0" value="10" />
+                <span class="u-label">mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="glueAngle">Klebeflächenwinkel</label>
+              <div class="input-unit">
+                <input id="glueAngle" name="glueAngle" type="number" step="1" min="45" max="90" value="80" />
+                <span>°</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="materialThickness">Materialdicke</label>
+              <div class="input-unit">
+                <input id="materialThickness" name="materialThickness" type="number" step="0.1" min="0.1" value="1.2" />
+                <span class="u-label">mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="cornerRadius">Radius abgerundete Ecken</label>
+              <div class="input-unit">
+                <input id="cornerRadius" name="cornerRadius" type="number" step="0.5" min="0" value="10" />
+                <span class="u-label">mm</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Sichtfenster (Vorderseite) -->
+          <section class="section">
+            <div class="section-head-toggle">
+              <h2 class="section-title">Sichtfenster (Vorderseite)</h2>
+              <label class="switch">
+                <input id="windowEnabled" name="windowEnabled" type="checkbox" />
+                <span>Aktiv</span>
+              </label>
+            </div>
+            <div id="window-fields" class="subfields hidden">
+              <div class="row">
+                <label for="windowWidth">Fensterbreite</label>
+                <div class="input-unit">
+                  <input id="windowWidth" name="windowWidth" type="number" step="1" min="2" value="26" />
+                  <span class="u-label">mm</span>
+                </div>
+              </div>
+              <div class="row">
+                <label for="windowHeight">Fensterhöhe</label>
+                <div class="input-unit">
+                  <input id="windowHeight" name="windowHeight" type="number" step="1" min="2" value="34" />
+                  <span class="u-label">mm</span>
+                </div>
+              </div>
+              <div class="row">
+                <label for="windowCornerRadius">Fenster-Eckenradius</label>
+                <div class="input-unit">
+                  <input id="windowCornerRadius" name="windowCornerRadius" type="number" step="0.5" min="0" value="4" />
+                  <span class="u-label">mm</span>
+                </div>
+              </div>
+              <div class="row">
+                <label for="windowOffsetY">Vertikaler Versatz</label>
+                <div class="input-unit">
+                  <input id="windowOffsetY" name="windowOffsetY" type="number" step="1" value="0" />
+                  <span class="u-label">mm</span>
+                </div>
+              </div>
+              <p class="hint" id="window-limit-hint"></p>
+            </div>
+          </section>
+
+          <!-- 3D-Druck Einstellungen -->
+          <section class="section" id="section-3d">
+            <h2 class="section-title">3D-Druck &amp; Falzkanten</h2>
+            <div class="row">
+              <label for="foldThickness3D">Falzkantendicke</label>
+              <div class="input-unit">
+                <input id="foldThickness3D" name="foldThickness3D" type="number" step="0.05" min="0.1" max="0.8" value="0.2" />
+                <span>mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="foldProfile3D">Falz-Profil</label>
+              <select id="foldProfile3D" name="foldProfile3D">
+                <option value="v_nut" selected>V-Nut (90° Gehrung)</option>
+                <option value="flach_nut">Flachnut</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="joineryMode3D">Klebenuten am Gegenstück</label>
+              <select id="joineryMode3D" name="joineryMode3D">
+                <option value="alle" selected>Alle Klebelaschen</option>
+                <option value="nur_trennlaschen">Nur Trenn-Klebelaschen</option>
+                <option value="aus">Aus</option>
+              </select>
+            </div>
+            <div class="row">
+              <label for="joineryClearance3D">Klebenut-Spiel (XY)</label>
+              <div class="input-unit">
+                <input id="joineryClearance3D" name="joineryClearance3D" type="number" step="0.05" min="0" max="1" value="0.25" />
+                <span>mm</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Seitengröße & Aufteilung -->
+          <section class="section">
+            <h2 class="section-title">Seitengröße / Druckbett</h2>
+            <div class="row">
+              <label for="pagePreset">Format</label>
+              <select id="pagePreset" name="pagePreset"></select>
+            </div>
+            <div id="custom-page-fields" class="subfields hidden">
+              <div class="row">
+                <label for="customPageWidth">Seitenbreite</label>
+                <div class="input-unit">
+                  <input id="customPageWidth" name="customPageWidth" type="number" step="5" min="40" value="210" />
+                  <span>mm</span>
+                </div>
+              </div>
+              <div class="row">
+                <label for="customPageHeight">Seitenhöhe</label>
+                <div class="input-unit">
+                  <input id="customPageHeight" name="customPageHeight" type="number" step="5" min="40" value="297" />
+                  <span>mm</span>
+                </div>
+              </div>
+            </div>
+            <div class="row">
+              <label for="pageMargin">Sicherheitsrand</label>
+              <div class="input-unit">
+                <input id="pageMargin" name="pageMargin" type="number" step="1" min="0" max="30" value="5" />
+                <span>mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="seamGlueWidth">Trenn-Klebelasche (0=Auto)</label>
+              <div class="input-unit">
+                <input id="seamGlueWidth" name="seamGlueWidth" type="number" step="1" min="0" value="0" />
+                <span class="u-label">mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="autoRotate">Automatisch 90° drehen</label>
+              <input id="autoRotate" name="autoRotate" type="checkbox" checked />
+            </div>
+          </section>
+        </form>
+      </aside>
+
+      <main class="workspace">
+        <div class="toolbar">
+          <div class="view-tabs">
+            <button type="button" class="tab-btn active" data-view="2d">2D-Schnittplan</button>
+            <button type="button" class="tab-btn" data-view="3d">3D-Vorschau</button>
+          </div>
+
+          <div class="export-actions">
+            <button type="button" id="btn-export-pdf" class="btn btn-primary">PDF (1:1)</button>
+            <button type="button" id="btn-export-svg" class="btn">SVG (Plotter)</button>
+            <button type="button" id="btn-export-stl" class="btn">STL</button>
+            <button type="button" id="btn-export-3mf" class="btn">3MF</button>
+          </div>
+        </div>
+
+        <div class="status-bar" id="status-bar">
+          <span id="status-summary">Initialisiere Geometrie-Engine…</span>
+          <button type="button" id="btn-reset-cam" class="btn-link hidden">Kamera zurücksetzen</button>
+        </div>
+
+        <div class="viewport">
+          <div id="view-2d" class="view-panel"></div>
+          <div id="view-3d" class="view-panel hidden"></div>
+          <div id="loading-overlay" class="loading-overlay">
+            <div class="spinner"></div>
+            <div>Lade Manifold-3D Engine…</div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
