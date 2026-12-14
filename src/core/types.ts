@@ -11,6 +11,7 @@ export type PagePreset =
   | 'A5'
   | 'A4'
   | 'A3'
+  | 'Letter'
   // Plotter-spezifisch
   | 'Cricut_Joy'
   | 'Cricut_Joy_Xtra'
@@ -46,6 +47,7 @@ export const PAGE_PRESETS: Record<PagePreset, PresetDef> = {
   A5: { label: 'A5 (148 × 210 mm)', w: 148, h: 210, targets: ['paper', 'plotter'], group: 'Papierformate' },
   A4: { label: 'A4 (210 × 297 mm)', w: 210, h: 297, targets: ['paper', 'plotter'], group: 'Papierformate' },
   A3: { label: 'A3 (297 × 420 mm)', w: 297, h: 420, targets: ['paper', 'plotter'], group: 'Papierformate' },
+  Letter: { label: 'US Letter (215,9 × 279,4 mm)', w: 215.9, h: 279.4, targets: ['paper', 'plotter'], group: 'Papierformate' },
 
   // Plotter-Matten & Schneideflächen
   Cricut_Joy: {

@@ -10,6 +10,7 @@ import {
   initManifold,
   MeshData3D,
 } from './core/manifoldEngine';
+import { PackedSheet, packTilesOntoSheets, transformPlacedMesh } from './core/nesting';
 import { computeAllTiles } from './core/tiling';
 import {
   BoxConfigMM,
@@ -50,7 +51,8 @@ let currentCfg: BoxConfigMM = paramsToConfigMM(currentParams);
 let currentPage: PageInfo = getPageInfo(currentParams);
 let currentTiles: TileSpec[] = [];
 let currentBuilt2D: BuiltTile2D[] = [];
-let currentMeshes3D: MeshData3D[] | null = null;
+let currentSheets: PackedSheet[] = [];
+let currentMeshes3DByTile: Map<number, MeshData3D> | null = null;
 let currentFoldedMeshes: FoldedBoxMeshes | null = null;
 let populatedPresetKey = '';
 let prevWindowEnabled = false;
@@ -396,17 +398,17 @@ function updateUIState(): void {
 
 function updateExportButtonLabels(): void {
   const tr = t();
-  const multi = currentTiles.length > 1;
+  const multiSheets = currentSheets.length > 1;
   btnPDF.textContent = tr.btnPdf;
   btnSVG.textContent =
     currentParams.outputTarget === 'plotter'
-      ? multi
+      ? multiSheets
         ? tr.btnSvgPlotterZip
         : tr.btnSvgPlotter
-      : multi
+      : multiSheets
         ? tr.btnSvgZip
         : tr.btnSvg;
-  btnSTL.textContent = multi ? tr.btnStlZip : tr.btnStl;
+  btnSTL.textContent = multiSheets ? tr.btnStlZip : tr.btnStl;
   btn3MF.textContent = tr.btn3mf;
 }
 
@@ -432,16 +434,28 @@ function ensureViewer3D(): Preview3DViewer {
   return viewer3D;
 }
 
-function ensureMeshes3D(): MeshData3D[] {
-  if (!wasm) return [];
-  if (!currentMeshes3D) {
+function ensureMeshes3DMap(): Map<number, MeshData3D> {
+  if (!wasm) return new Map();
+  if (!currentMeshes3DByTile) {
     const cfg3D: BoxConfigMM = { ...currentCfg, is3D: true };
-    const tiles3D = currentCfg.is3D
-      ? currentTiles
-      : computeAllTiles(cfg3D, currentPage.usableW, currentPage.usableH, currentParams.autoRotate);
-    currentMeshes3D = tiles3D.map((tItem) => buildTile3DMesh(wasm!, tItem, cfg3D));
+    const map = new Map<number, MeshData3D>();
+    for (const tItem of currentTiles) {
+      map.set(tItem.index, buildTile3DMesh(wasm, tItem, cfg3D));
+    }
+    currentMeshes3DByTile = map;
   }
-  return currentMeshes3D;
+  return currentMeshes3DByTile;
+}
+
+function getPlacedSheetMeshes3D(): Array<{ sheet: PackedSheet; meshes: MeshData3D[] }> {
+  const meshMap = ensureMeshes3DMap();
+  return currentSheets.map((sheet) => ({
+    sheet,
+    meshes: sheet.parts.map((part) => {
+      const raw = meshMap.get(part.built2D.tile.index)!;
+      return transformPlacedMesh(raw, part);
+    }),
+  }));
 }
 
 function render3DActiveSubView(): void {
@@ -456,9 +470,13 @@ function render3DActiveSubView(): void {
     v.updateFoldedBox(currentFoldedMeshes, cfg3D, firstFoldedRender);
     firstFoldedRender = false;
   } else {
-    const meshes = ensureMeshes3D();
+    const sheetMeshes = getPlacedSheetMeshes3D();
     v.updateMeshes(
-      currentTiles.map((tile, i) => ({ tile, mesh: meshes[i] })),
+      sheetMeshes.map(({ sheet, meshes }) => ({
+        contentWidth: sheet.contentWidth,
+        contentHeight: sheet.contentHeight,
+        meshes,
+      })),
       currentPage,
       firstPlatesRender
     );
@@ -468,7 +486,7 @@ function render3DActiveSubView(): void {
 
 function render2DView(): void {
   if (currentParams.outputTarget === '3d') return;
-  renderPreview2D(view2DEl, currentBuilt2D, currentPage, {
+  renderPreview2D(view2DEl, currentSheets, currentPage, {
     target: currentParams.outputTarget,
     pdfLineWidth: currentParams.pdfLineWidth,
     pdfLineColor: currentParams.pdfLineColor,
@@ -498,7 +516,14 @@ function recompute(): void {
     currentParams.autoRotate
   );
   currentBuilt2D = currentTiles.map((tItem) => buildTile2D(wasm!, tItem, currentCfg));
-  currentMeshes3D = null;
+  currentSheets = packTilesOntoSheets(
+    wasm!,
+    currentBuilt2D,
+    currentPage,
+    currentParams.autoRotate,
+    4.0
+  );
+  currentMeshes3DByTile = null;
   currentFoldedMeshes = null;
 
   updateExportButtonLabels();
@@ -514,8 +539,9 @@ function recompute(): void {
   }
 
   // Statuszeile
-  const n = currentTiles.length;
-  const partsTxt = n === 1 ? tr.partSingle : tr.partMulti(n);
+  const nParts = currentTiles.length;
+  const nSheets = currentSheets.length;
+  const partsTxt = nParts === 1 ? tr.partSingle : tr.partMulti(nSheets, nParts);
   let extra = '';
   if (currentCfg.is3D) {
     const actualT = Math.max(currentCfg.matT, currentCfg.foldT3D);
@@ -636,8 +662,8 @@ btnResetCam.addEventListener('click', () => {
 
 // Exporte
 btnPDF.addEventListener('click', () => {
-  if (currentBuilt2D.length === 0) return;
-  exportPDF(currentBuilt2D, currentCfg, currentPage, {
+  if (currentSheets.length === 0) return;
+  exportPDF(currentSheets, currentCfg, currentPage, {
     lineWidth: currentParams.pdfLineWidth,
     lineColor: currentParams.pdfLineColor,
     footerFormatter: t().pdfFooter,
@@ -645,10 +671,10 @@ btnPDF.addEventListener('click', () => {
 });
 
 btnSVG.addEventListener('click', async () => {
-  if (currentBuilt2D.length === 0) return;
+  if (currentSheets.length === 0) return;
   btnSVG.disabled = true;
   try {
-    await exportSVG(currentBuilt2D, currentCfg, currentPage, true);
+    await exportSVG(currentSheets, currentCfg, currentPage, true);
   } finally {
     btnSVG.disabled = false;
   }
@@ -659,9 +685,9 @@ btnSTL.addEventListener('click', async () => {
   btnSTL.disabled = true;
   try {
     const cfg3D: BoxConfigMM = { ...currentCfg, is3D: true };
-    const meshes = ensureMeshes3D();
+    const placedSheets = getPlacedSheetMeshes3D();
     await exportSTL(
-      meshes.map((mesh, i) => ({ name: `Teil_${i + 1}`, mesh })),
+      placedSheets.map(({ meshes }, i) => ({ name: `Platte_${i + 1}`, meshes })),
       cfg3D
     );
   } finally {
@@ -674,18 +700,23 @@ btn3MF.addEventListener('click', async () => {
   btn3MF.disabled = true;
   try {
     const cfg3D: BoxConfigMM = { ...currentCfg, is3D: true };
-    const meshes = ensureMeshes3D();
-    const gap = 15;
+    const placedSheets = getPlacedSheetMeshes3D();
+    const plateGap = 20;
     let cursorX = 0;
-    const parts: ThreeMFPart[] = currentTiles.map((tItem, i) => {
-      const p: ThreeMFPart = {
-        name: `Faltschachtel_Teil_${i + 1}`,
-        mesh: meshes[i],
-        offsetX: cursorX,
-        offsetY: 0,
-      };
-      cursorX += tItem.width + gap;
-      return p;
+    const parts: ThreeMFPart[] = [];
+    let partCounter = 1;
+
+    placedSheets.forEach(({ sheet, meshes }) => {
+      const pw = currentPage.width > 0 ? currentPage.width : sheet.contentWidth;
+      meshes.forEach((mesh) => {
+        parts.push({
+          name: `Faltschachtel_Teil_${partCounter++}`,
+          mesh,
+          offsetX: cursorX,
+          offsetY: 0,
+        });
+      });
+      cursorX += pw + plateGap;
     });
     await export3MF(parts, cfg3D);
   } finally {

@@ -1,4 +1,4 @@
-import { BuiltTile2D } from '../core/manifoldEngine';
+import { PackedSheet, transformPlacedPoint } from '../core/nesting';
 import { OutputTarget, PageInfo } from '../core/types';
 import { Translations } from '../i18n';
 
@@ -15,13 +15,11 @@ export interface Preview2DOptions {
 }
 
 /**
- * Rendert alle Seiten / Teile bildschirmfüllend mit Zoom-Unterstützung.
- * Im Modus 'paper' entsprechen Linienfarbe und -dicke dem PDF-Export.
- * Im Modus 'plotter' werden getrennte Schnitt- (Rot) und Falz-Layer (Blau) gezeigt.
+ * Rendert alle gepackten Seiten (PackedSheet) bildschirmfüllend mit Zoom-Unterstützung.
  */
 export function renderPreview2D(
   container: HTMLElement,
-  builtTiles: BuiltTile2D[],
+  sheets: PackedSheet[],
   page: PageInfo,
   options: Preview2DOptions
 ): void {
@@ -30,22 +28,20 @@ export function renderPreview2D(
   const grid = document.createElement('div');
   grid.className = 'preview-2d-grid';
 
-  // Verfügbaren Platz im Viewport messen für optimale Ausnutzung
   const availW = Math.max(320, container.clientWidth - 48);
   const availH = Math.max(320, container.clientHeight - 72);
   const isPaper = options.target === 'paper';
 
-  builtTiles.forEach((bt, idx) => {
-    const pw = page.width > 0 ? page.width : bt.tile.width + 20;
-    const ph = page.height > 0 ? page.height : bt.tile.height + 20;
-    const offX = (pw - bt.tile.width) / 2;
-    const offY = (ph - bt.tile.height) / 2;
+  sheets.forEach((sheet, idx) => {
+    const pw = page.width > 0 ? page.width : sheet.contentWidth + 20;
+    const ph = page.height > 0 ? page.height : sheet.contentHeight + 20;
+    const offX = (pw - sheet.contentWidth) / 2;
+    const offY = (ph - sheet.contentHeight) / 2;
 
     const toSvgX = (x: number) => offX + x;
     const toSvgY = (y: number) => ph - (offY + y);
 
-    // Basis-Skalierung (Fit = 1.0): füllt verfügbare Höhe/Breite großzügig aus
-    const cols = builtTiles.length === 1 ? 1 : Math.min(2, builtTiles.length);
+    const cols = sheets.length === 1 ? 1 : Math.min(2, sheets.length);
     const maxCardW = (availW - (cols - 1) * 28) / cols;
     const maxCardH = availH;
     const fitScale = Math.min(maxCardW / pw, maxCardH / ph);
@@ -53,27 +49,36 @@ export function renderPreview2D(
     const cardW = Math.max(120, Math.round(pw * pxPerMm));
     const cardH = Math.max(120, Math.round(ph * pxPerMm));
 
-    // Kombinierter Path (evenodd) für Flächenfüllung & Schnittkonturen
-    const cutPath = bt.contours
-      .filter((poly) => poly.length >= 3)
-      .map(
-        (poly) =>
+    const cutPathParts: string[] = [];
+    const foldLineParts: string[] = [];
+    let hasRotated = false;
+    let hasGrid = false;
+
+    for (const part of sheet.parts) {
+      if (part.built2D.tile.rot === 90 || part.extraRot === 90) hasRotated = true;
+      if (part.built2D.tile.isGrid) hasGrid = true;
+
+      for (const poly of part.built2D.contours) {
+        if (poly.length < 3) continue;
+        const d =
           poly
-            .map((p, i) => `${i === 0 ? 'M' : 'L'} ${fmt(toSvgX(p[0]))} ${fmt(toSvgY(p[1]))}`)
-            .join(' ') + ' Z'
-      )
-      .join(' ');
+            .map((rawPt, i) => {
+              const p = transformPlacedPoint(rawPt, part);
+              return `${i === 0 ? 'M' : 'L'} ${fmt(toSvgX(p[0]))} ${fmt(toSvgY(p[1]))}`;
+            })
+            .join(' ') + ' Z';
+        cutPathParts.push(d);
+      }
 
-    const foldLines = bt.foldLines
-      .map(
-        ([a, b]) =>
+      for (const [rawA, rawB] of part.built2D.foldLines) {
+        const a = transformPlacedPoint(rawA, part);
+        const b = transformPlacedPoint(rawB, part);
+        foldLineParts.push(
           `<line x1="${fmt(toSvgX(a[0]))}" y1="${fmt(toSvgY(a[1]))}" x2="${fmt(toSvgX(b[0]))}" y2="${fmt(toSvgY(b[1]))}" />`
-      )
-      .join('');
+        );
+      }
+    }
 
-    // Realistische Darstellung je nach Modus:
-    // - paper: weißes Papier + echte PDF-Linienfarbe & -dicke (mind. ~0.7px auf Bildschirm sichtbar)
-    // - plotter: dezente Füllung + Rot (Schnitt) / Blau (Falz)
     const minVisibleMm = 0.7 / Math.max(0.2, pxPerMm);
     const cutStroke = isPaper ? options.pdfLineColor : '#d91e5b';
     const foldStroke = isPaper ? options.pdfLineColor : '#1d6fd6';
@@ -98,9 +103,9 @@ export function renderPreview2D(
       <svg viewBox="0 0 ${fmt(pw)} ${fmt(ph)}" width="${cardW}" height="${cardH}" class="page-svg">
         <rect x="0" y="0" width="${fmt(pw)}" height="${fmt(ph)}" fill="#ffffff" />
         ${marginRect}
-        <path d="${cutPath}" fill="${fillColor}" fill-rule="evenodd" stroke="${cutStroke}" stroke-width="${fmt(strokeW)}" stroke-linejoin="round" />
+        <path d="${cutPathParts.join(' ')}" fill="${fillColor}" fill-rule="evenodd" stroke="${cutStroke}" stroke-width="${fmt(strokeW)}" stroke-linejoin="round" />
         <g stroke="${foldStroke}" stroke-width="${fmt(strokeW)}" stroke-dasharray="3 2.5" stroke-linecap="round">
-          ${foldLines}
+          ${foldLineParts.join('')}
         </g>
       </svg>
     `;
@@ -108,11 +113,11 @@ export function renderPreview2D(
     const meta = document.createElement('div');
     meta.className = 'page-meta';
     const badges: string[] = [];
-    if (bt.tile.rot === 90) badges.push(options.t.badgeRotated);
-    if (bt.tile.isGrid) badges.push(options.t.badgeGrid);
+    if (hasRotated) badges.push(options.t.badgeRotated);
+    if (hasGrid) badges.push(options.t.badgeGrid);
     meta.innerHTML = `
-      <span class="page-title">${options.t.partLabel(idx + 1, builtTiles.length)}</span>
-      <span class="page-dims">${Math.round(bt.tile.width * 10) / 10} × ${Math.round(bt.tile.height * 10) / 10} mm</span>
+      <span class="page-title">${options.t.sheetLabel(idx + 1, sheets.length, sheet.parts.length)}</span>
+      <span class="page-dims">${Math.round(sheet.contentWidth * 10) / 10} × ${Math.round(sheet.contentHeight * 10) / 10} mm</span>
       ${badges.map((b) => `<span class="badge">${b}</span>`).join('')}
     `;
 

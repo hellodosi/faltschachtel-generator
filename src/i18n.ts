@@ -116,10 +116,10 @@ export interface Translations {
   loadingEngine: string;
   engineError: (err: string) => string;
   partSingle: string;
-  partMulti: (n: number) => string;
+  partMulti: (sheets: number, parts: number) => string;
   statusWall: (mat: number, fold: number) => string;
   statusJoinery: (tabT: number) => string;
-  partLabel: (idx: number, total: number) => string;
+  sheetLabel: (idx: number, total: number, partCount: number) => string;
   badgeRotated: string;
   badgeGrid: string;
 
@@ -232,11 +232,15 @@ const DE: Translations = {
 
   loadingEngine: 'Lade Manifold-3D Engine…',
   engineError: (err) => `Fehler beim Laden der 3D-Engine: ${err}`,
-  partSingle: '1 Teil (passt komplett)',
-  partMulti: (n) => `${n} Teile (mit Trenn-Klebelaschen)`,
+  partSingle: '1 Seite · 1 Teil (passt komplett)',
+  partMulti: (sheets, parts) =>
+    sheets === 1
+      ? `1 Seite · ${parts} Teile (platzsparend kombiniert)`
+      : `${sheets} Seiten · ${parts} Teile (mit Trenn-Klebelaschen)`,
   statusWall: (mat, fold) => `Wand ${mat} mm, Falz ${fold} mm`,
   statusJoinery: (tabT) => `Klebenut ${tabT} mm`,
-  partLabel: (idx, total) => `Teil ${idx} / ${total}`,
+  sheetLabel: (idx, total, partCount) =>
+    partCount > 1 ? `Seite ${idx} / ${total} (${partCount} Teile)` : `Seite ${idx} / ${total}`,
   badgeRotated: '90° gedreht',
   badgeGrid: 'Raster-Schnitt',
 
@@ -347,11 +351,15 @@ const EN: Translations = {
 
   loadingEngine: 'Loading Manifold-3D Engine…',
   engineError: (err) => `Failed to load 3D engine: ${err}`,
-  partSingle: '1 part (fits completely)',
-  partMulti: (n) => `${n} parts (with seam glue tabs)`,
+  partSingle: '1 sheet · 1 part (fits completely)',
+  partMulti: (sheets, parts) =>
+    sheets === 1
+      ? `1 sheet · ${parts} parts (nested on 1 sheet)`
+      : `${sheets} sheets · ${parts} parts (with seam glue tabs)`,
   statusWall: (mat, fold) => `Wall ${mat} mm, Hinge ${fold} mm`,
   statusJoinery: (tabT) => `Pocket ${tabT} mm`,
-  partLabel: (idx, total) => `Part ${idx} / ${total}`,
+  sheetLabel: (idx, total, partCount) =>
+    partCount > 1 ? `Sheet ${idx} / ${total} (${partCount} parts)` : `Sheet ${idx} / ${total}`,
   badgeRotated: 'Rotated 90°',
   badgeGrid: 'Grid split',
 

@@ -63,24 +63,55 @@ export function buildBinarySTL(mesh: MeshData3D, headerText = 'Faltschachtel-Gen
   return buffer;
 }
 
+/** Kombiniert mehrere 3D-Meshes (z. B. mehrere Teile auf derselben Druckplatte) zu einem Mesh. */
+export function mergeMeshes3D(meshes: MeshData3D[]): MeshData3D {
+  if (meshes.length === 1) return meshes[0];
+  let totalVerts = 0;
+  let totalIndices = 0;
+  for (const m of meshes) {
+    totalVerts += m.vertexCount;
+    totalIndices += m.indices.length;
+  }
+  const vertices = new Float32Array(totalVerts * 3);
+  const indices = new Uint32Array(totalIndices);
+  let vOff = 0;
+  let iOff = 0;
+  for (const m of meshes) {
+    vertices.set(m.vertices, vOff * 3);
+    for (let k = 0; k < m.indices.length; k++) {
+      indices[iOff + k] = m.indices[k] + vOff;
+    }
+    vOff += m.vertexCount;
+    iOff += m.indices.length;
+  }
+  return {
+    vertices,
+    indices,
+    vertexCount: totalVerts,
+    triangleCount: totalIndices / 3,
+  };
+}
+
 export async function exportSTL(
-  meshes: Array<{ name: string; mesh: MeshData3D }>,
+  plates: Array<{ name: string; meshes: MeshData3D[] }>,
   cfg: BoxConfigMM
 ): Promise<void> {
-  if (meshes.length === 0) return;
+  if (plates.length === 0) return;
   const slug = buildFileSlug(cfg.L, cfg.B, cfg.H);
 
-  if (meshes.length === 1) {
-    const buf = buildBinarySTL(meshes[0].mesh, `${slug} ${meshes[0].name}`);
+  if (plates.length === 1) {
+    const merged = mergeMeshes3D(plates[0].meshes);
+    const buf = buildBinarySTL(merged, `${slug} ${plates[0].name}`);
     triggerBlobDownload(new Blob([buf], { type: 'application/octet-stream' }), `${slug}.stl`);
     return;
   }
 
   const zip = new JSZip();
-  meshes.forEach((item, idx) => {
-    const buf = buildBinarySTL(item.mesh, `${slug} Teil ${idx + 1}`);
-    zip.file(`${slug}_teil_${idx + 1}_von_${meshes.length}.stl`, buf);
+  plates.forEach((item, idx) => {
+    const merged = mergeMeshes3D(item.meshes);
+    const buf = buildBinarySTL(merged, `${slug} Platte ${idx + 1}`);
+    zip.file(`${slug}_platte_${idx + 1}_von_${plates.length}.stl`, buf);
   });
   const blob = await zip.generateAsync({ type: 'blob' });
-  triggerBlobDownload(blob, `${slug}_stl_${meshes.length}_teile.zip`);
+  triggerBlobDownload(blob, `${slug}_stl_${plates.length}_platten.zip`);
 }

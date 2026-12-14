@@ -3,9 +3,10 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { FoldedBoxMeshes, MeshData3D } from '../core/manifoldEngine';
 import { BoxConfigMM, PageInfo, TileSpec } from '../core/types';
 
-export interface Preview3DItem {
-  tile: TileSpec;
-  mesh: MeshData3D;
+export interface Preview3DSheet {
+  contentWidth: number;
+  contentHeight: number;
+  meshes: MeshData3D[];
 }
 
 interface PlateMeta {
@@ -384,7 +385,7 @@ export class Preview3DViewer {
     }
   }
 
-  public updateMeshes(items: Preview3DItem[], page: PageInfo, fitCamera = false): void {
+  public updateMeshes(sheets: Preview3DSheet[], page: PageInfo, fitCamera = false): void {
     this.clearModelGroup();
 
     const bodyColor = new THREE.Color(this.modelColorHex);
@@ -394,11 +395,11 @@ export class Preview3DViewer {
     const gap = 28;
     let cursorX = 0;
 
-    items.forEach((item, idx) => {
-      const pw = page.width > 0 ? page.width : item.tile.width;
-      const ph = page.height > 0 ? page.height : item.tile.height;
-      const offX = page.width > 0 ? (pw - item.tile.width) / 2 : 0;
-      const offY = page.height > 0 ? (ph - item.tile.height) / 2 : 0;
+    sheets.forEach((sheet, idx) => {
+      const pw = page.width > 0 ? page.width : sheet.contentWidth;
+      const ph = page.height > 0 ? page.height : sheet.contentHeight;
+      const offX = page.width > 0 ? (pw - sheet.contentWidth) / 2 : 0;
+      const offY = page.height > 0 ? (ph - sheet.contentHeight) / 2 : 0;
 
       const center = new THREE.Vector3(cursorX + pw / 2, ph / 2, 0);
       let borderLine: THREE.LineSegments | null = null;
@@ -423,36 +424,38 @@ export class Preview3DViewer {
       borderLine.position.copy(plate.position);
       this.modelGroup.add(borderLine);
 
-      // 3D-Teil
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(item.mesh.vertices, 3));
-      geo.setIndex(new THREE.BufferAttribute(item.mesh.indices, 1));
-      geo.computeVertexNormals();
+      // Alle 3D-Teile auf dieser Druckplatte
+      for (const meshData of sheet.meshes) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(meshData.vertices, 3));
+        geo.setIndex(new THREE.BufferAttribute(meshData.indices, 1));
+        geo.computeVertexNormals();
 
-      const bodyMat = new THREE.MeshStandardMaterial({
-        color: bodyColor.clone(),
-        roughness: 0.42,
-        metalness: 0.06,
-        side: THREE.DoubleSide,
-      });
-      this.bodyMaterials.push(bodyMat);
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: bodyColor.clone(),
+          roughness: 0.42,
+          metalness: 0.06,
+          side: THREE.DoubleSide,
+        });
+        this.bodyMaterials.push(bodyMat);
 
-      const mesh = new THREE.Mesh(geo, bodyMat);
-      mesh.position.set(cursorX + offX, offY, 0);
-      mesh.userData.plateIndex = idx;
-      this.modelGroup.add(mesh);
-      this.pickables.push(mesh);
+        const mesh = new THREE.Mesh(geo, bodyMat);
+        mesh.position.set(cursorX + offX, offY, 0);
+        mesh.userData.plateIndex = idx;
+        this.modelGroup.add(mesh);
+        this.pickables.push(mesh);
 
-      const edgeMat = new THREE.LineBasicMaterial({
-        color: edgeColor.clone(),
-        transparent: true,
-        opacity: 0.38,
-      });
-      this.edgeMaterials.push(edgeMat);
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: edgeColor.clone(),
+          transparent: true,
+          opacity: 0.38,
+        });
+        this.edgeMaterials.push(edgeMat);
 
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), edgeMat);
-      edges.position.copy(mesh.position);
-      this.modelGroup.add(edges);
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), edgeMat);
+        edges.position.copy(mesh.position);
+        this.modelGroup.add(edges);
+      }
 
       this.plates.push({
         index: idx,

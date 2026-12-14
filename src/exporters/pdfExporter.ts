@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { BuiltTile2D } from '../core/manifoldEngine';
+import { PackedSheet, transformPlacedPoint } from '../core/nesting';
 import { BoxConfigMM, PageInfo } from '../core/types';
 import { buildFileSlug } from './download';
 
@@ -25,74 +25,79 @@ function hexToRgb(hex: string): [number, number, number] {
       parseInt(clean.slice(4, 6), 16),
     ];
   }
-  return [156, 163, 175]; // Fallback Hellgrau (#9ca3af)
+  return [156, 163, 175];
 }
 
 /**
  * Erzeugt eine mehrseitige 1:1-PDF in Millimetern für Papier-/Kartondruck.
- * Linien sind standardmäßig sehr dünn (0,15 mm) und hellgrau (#9ca3af),
- * damit sie nach dem Ausschneiden und Falten möglichst unauffällig sind.
+ * Jedes PackedSheet entspricht genau einer PDF-Seite (inkl. genesteter Teile).
  */
 export function exportPDF(
-  builtTiles: BuiltTile2D[],
+  sheets: PackedSheet[],
   cfg: BoxConfigMM,
   page: PageInfo,
   options: PDFExportOptions = { lineWidth: 0.15, lineColor: '#9ca3af' }
 ): void {
-  if (builtTiles.length === 0) return;
+  if (sheets.length === 0) return;
 
   const lw = Math.max(0.05, Math.min(2.0, options.lineWidth || 0.15));
   const [r, g, b] = hexToRgb(options.lineColor || '#9ca3af');
 
-  const first = builtTiles[0];
-  const getPageDims = (bt: BuiltTile2D): [number, number] => {
+  const getPageDims = (s: PackedSheet): [number, number] => {
     if (page.width > 0 && page.height > 0) return [page.width, page.height];
-    return [bt.tile.width + 20, bt.tile.height + 20];
+    return [s.contentWidth + 20, s.contentHeight + 20];
   };
 
-  const [initW, initH] = getPageDims(first);
+  const [initW, initH] = getPageDims(sheets[0]);
   const doc = new jsPDF({
     orientation: initW > initH ? 'landscape' : 'portrait',
     unit: 'mm',
     format: [initW, initH],
   });
 
-  builtTiles.forEach((bt, idx) => {
-    const [pw, ph] = getPageDims(bt);
+  sheets.forEach((sheet, idx) => {
+    const [pw, ph] = getPageDims(sheet);
     if (idx > 0) {
       doc.addPage([pw, ph], pw > ph ? 'landscape' : 'portrait');
     }
 
-    const offX = (pw - bt.tile.width) / 2;
-    const offY = (ph - bt.tile.height) / 2;
+    const offX = (pw - sheet.contentWidth) / 2;
+    const offY = (ph - sheet.contentHeight) / 2;
 
     const toPdfX = (x: number) => offX + x;
     const toPdfY = (y: number) => ph - (offY + y);
 
-    // 1. Schnittkonturen (durchgezogen, dünn & dezent)
+    // 1. Schnittkonturen aller Teile auf dieser Seite
     doc.setDrawColor(r, g, b);
     doc.setLineWidth(lw);
     doc.setLineDashPattern([], 0);
 
-    for (const poly of bt.contours) {
-      if (poly.length < 2) continue;
-      const lines: Array<[number, number]> = [];
-      for (let i = 1; i < poly.length; i++) {
-        lines.push([
-          toPdfX(poly[i][0]) - toPdfX(poly[i - 1][0]),
-          toPdfY(poly[i][1]) - toPdfY(poly[i - 1][1]),
-        ]);
+    for (const part of sheet.parts) {
+      for (const poly of part.built2D.contours) {
+        if (poly.length < 2) continue;
+        const pts = poly.map((rawPt) => transformPlacedPoint(rawPt, part));
+        const lines: Array<[number, number]> = [];
+        for (let i = 1; i < pts.length; i++) {
+          lines.push([
+            toPdfX(pts[i][0]) - toPdfX(pts[i - 1][0]),
+            toPdfY(pts[i][1]) - toPdfY(pts[i - 1][1]),
+          ]);
+        }
+        doc.lines(lines, toPdfX(pts[0][0]), toPdfY(pts[0][1]), [1, 1], 'S', true);
       }
-      doc.lines(lines, toPdfX(poly[0][0]), toPdfY(poly[0][1]), [1, 1], 'S', true);
     }
 
-    // 2. Falzlinien (gestrichelt, gleiche dezente Farbe & dünne Linie)
+    // 2. Falzlinien aller Teile auf dieser Seite
     doc.setDrawColor(r, g, b);
     doc.setLineWidth(lw);
     doc.setLineDashPattern([3.0, 2.5], 0);
 
-    for (const [a, bPt] of bt.foldLines) {
-      doc.line(toPdfX(a[0]), toPdfY(a[1]), toPdfX(bPt[0]), toPdfY(bPt[1]));
+    for (const part of sheet.parts) {
+      for (const [rawA, rawB] of part.built2D.foldLines) {
+        const a = transformPlacedPoint(rawA, part);
+        const bPt = transformPlacedPoint(rawB, part);
+        doc.line(toPdfX(a[0]), toPdfY(a[1]), toPdfX(bPt[0]), toPdfY(bPt[1]));
+      }
     }
 
     // 3. Dezente Fußzeile & 50 mm Kontroll-Maßstab
@@ -105,11 +110,10 @@ export function exportPDF(
     const footerY = ph - Math.max(3.5, Math.min(page.margin * 0.6, 5));
     const leftX = Math.max(5, page.margin);
     const info = options.footerFormatter
-      ? options.footerFormatter(Math.round(cfg.L), Math.round(cfg.B), Math.round(cfg.H), idx + 1, builtTiles.length)
-      : `Faltschachtel ${Math.round(cfg.L)}×${Math.round(cfg.B)}×${Math.round(cfg.H)} mm  |  Teil ${idx + 1}/${builtTiles.length}  |  100% / Tatsächliche Größe drucken`;
+      ? options.footerFormatter(Math.round(cfg.L), Math.round(cfg.B), Math.round(cfg.H), idx + 1, sheets.length)
+      : `Faltschachtel ${Math.round(cfg.L)}×${Math.round(cfg.B)}×${Math.round(cfg.H)} mm  |  Seite ${idx + 1}/${sheets.length}  |  100% / Tatsächliche Größe drucken`;
     doc.text(info, leftX, footerY);
 
-    // 50 mm Referenz-Maßstab rechts unten (falls genug Platz)
     if (pw >= 120) {
       const barLen = 50;
       const bx1 = pw - Math.max(5, page.margin);
