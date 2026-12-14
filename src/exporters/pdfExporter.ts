@@ -6,6 +6,7 @@ import { buildFileSlug } from './download';
 export interface PDFExportOptions {
   lineWidth: number; // mm (Standard 0.15)
   lineColor: string; // Hex (Standard #9ca3af)
+  footerFormatter?: (L: number, B: number, H: number, idx: number, total: number) => string;
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -103,7 +104,9 @@ export function exportPDF(
 
     const footerY = ph - Math.max(3.5, Math.min(page.margin * 0.6, 5));
     const leftX = Math.max(5, page.margin);
-    const info = `Faltschachtel ${Math.round(cfg.L)}×${Math.round(cfg.B)}×${Math.round(cfg.H)} mm  |  Teil ${idx + 1}/${builtTiles.length}  |  100% / Tatsächliche Größe drucken`;
+    const info = options.footerFormatter
+      ? options.footerFormatter(Math.round(cfg.L), Math.round(cfg.B), Math.round(cfg.H), idx + 1, builtTiles.length)
+      : `Faltschachtel ${Math.round(cfg.L)}×${Math.round(cfg.B)}×${Math.round(cfg.H)} mm  |  Teil ${idx + 1}/${builtTiles.length}  |  100% / Tatsächliche Größe drucken`;
     doc.text(info, leftX, footerY);
 
     // 50 mm Referenz-Maßstab rechts unten (falls genug Platz)

@@ -11,10 +11,12 @@ import {
   dustFlapPolygon,
   flapClearance,
   rectPolygon,
+  roundedRectPolygon,
   seamTabThickness3D,
   trapezoidTabPoints,
   tuckFlapPolygon,
   windowCutoutPolygon,
+  windowEffectiveDims,
 } from './boxGeometry';
 import {
   clipSegmentToBBox,
@@ -584,5 +586,121 @@ export function buildTile3DMesh(
     indices,
     vertexCount: vertCount,
     triangleCount: indices.length / 3,
+  };
+}
+
+export interface FoldedBoxMeshes {
+  bottom: MeshData3D;
+  frontWindowWall: MeshData3D;
+  backThumbWall: MeshData3D;
+  sideWall: MeshData3D;
+  dustFlap: MeshData3D;
+  lid: MeshData3D;
+  tuckFlap: MeshData3D | null;
+}
+
+function manifoldToMeshData(man: Manifold): MeshData3D {
+  const mesh = man.getMesh();
+  const numProp = mesh.numProp;
+  const vertCount = mesh.numVert;
+  const vertices = new Float32Array(vertCount * 3);
+  for (let i = 0; i < vertCount; i++) {
+    vertices[i * 3] = mesh.vertProperties[i * numProp];
+    vertices[i * 3 + 1] = mesh.vertProperties[i * numProp + 1];
+    vertices[i * 3 + 2] = mesh.vertProperties[i * numProp + 2];
+  }
+  const indices = new Uint32Array(mesh.triVerts);
+  return {
+    vertices,
+    indices,
+    vertexCount: vertCount,
+    triangleCount: indices.length / 3,
+  };
+}
+
+/**
+ * Erzeugt die Einzel-Panel-Meshes für die zusammengefaltete 3D-Vorschau.
+ * Alle Panels liegen in ihrer lokalen XY-Ebene ab Ursprung [0, 0] mit Dicke t entlang +Z.
+ */
+export function buildFoldedBoxMeshes(
+  m: ManifoldToplevel,
+  cfg: BoxConfigMM
+): FoldedBoxMeshes {
+  const { L, B, H, thumbD, tuck, cornerR } = cfg;
+  const t = Math.max(0.35, cfg.matT);
+  const clr = flapClearance(cfg);
+
+  const extrudePoly = (pts: Vec2[], thickness = t): MeshData3D => {
+    const cs = csFromPoly(m, pts);
+    const man = cs.extrude(thickness);
+    cs.delete();
+    const data = manifoldToMeshData(man);
+    man.delete();
+    return data;
+  };
+
+  // 1. Boden [0..L] x [0..B]
+  const bottom = extrudePoly(rectPolygon(0, 0, L, B));
+
+  // 2. Vorderseite (Schauseite mit optionalem Sichtfenster) [0..L] x [0..H]
+  let winCS = csFromPoly(m, rectPolygon(0, 0, L, H));
+  if (cfg.windowEnabled) {
+    const wd = windowEffectiveDims(cfg);
+    if (wd.w > 1.0 && wd.h > 1.0) {
+      const hole = csFromPoly(m, roundedRectPolygon(L / 2, H / 2 + wd.oy, wd.w, wd.h, wd.r));
+      const next = winCS.subtract(hole);
+      winCS.delete();
+      hole.delete();
+      winCS = next;
+    }
+  }
+  const winMan = winCS.extrude(t);
+  winCS.delete();
+  const frontWindowWall = manifoldToMeshData(winMan);
+  winMan.delete();
+
+  // 3. Rückseite (mit Daumenloch oben) [0..L] x [0..H]
+  let thumbCS = csFromPoly(m, rectPolygon(0, 0, L, H));
+  if (thumbD > 0.2) {
+    const rThumb = Math.min(thumbD / 2, L / 2 - 1, H * 0.45);
+    const hole = csFromPoly(m, circlePolygon(L / 2, H, rThumb, 48));
+    const next = thumbCS.subtract(hole);
+    thumbCS.delete();
+    hole.delete();
+    thumbCS = next;
+  }
+  const thumbMan = thumbCS.extrude(t);
+  thumbCS.delete();
+  const backThumbWall = manifoldToMeshData(thumbMan);
+  thumbMan.delete();
+
+  // 4. Seitenwand [0..B] x [0..H]
+  const sideWall = extrudePoly(rectPolygon(0, 0, B, H));
+
+  // 5. Obere Staublasche lokal [0..B] x [0..dh] (aus dustFlapPolygon normalisiert)
+  const rawDust = dustFlapPolygon(cfg, -1).map(([x, y]): Vec2 => [x + B, y - H]);
+  const dustFlap = extrudePoly(rawDust);
+
+  // 6. Deckel [0..L] x [0..B]
+  const lid = extrudePoly(rectPolygon(0, 0, L, B));
+
+  // 7. Einstecklasche lokal [0..L] x [0..tuck] (Y=0 ist Falzkante, Y=+tuck ist abgerundete Spitze)
+  let tuckFlap: MeshData3D | null = null;
+  if (tuck > 0.2) {
+    // tuckFlapPolygon geht von yTop=0 nach -tuck -> Y spiegeln auf [0..+tuck]
+    const rawTuck = tuckFlapPolygon(L, 0, tuck, cornerR, clr)
+      .map(([x, y]): Vec2 => [x, -y])
+      .reverse();
+    tuckFlap = extrudePoly(rawTuck);
+  }
+
+  return {
+    bottom,
+    frontWindowWall,
+    backThumbWall,
+    sideWall,
+    dustFlap,
+    lid,
+    tuckFlap,
   };
 }

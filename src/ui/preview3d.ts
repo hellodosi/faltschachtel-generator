@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { MeshData3D } from '../core/manifoldEngine';
-import { PageInfo, TileSpec } from '../core/types';
+import { FoldedBoxMeshes, MeshData3D } from '../core/manifoldEngine';
+import { BoxConfigMM, PageInfo, TileSpec } from '../core/types';
 
 export interface Preview3DItem {
   tile: TileSpec;
@@ -33,6 +33,12 @@ export class Preview3DViewer {
   private plates: PlateMeta[] = [];
   private focusedPlateIndex = 0;
   private pickables: THREE.Object3D[] = [];
+
+  // Gefaltete Box: Gelenke für Deckel-Öffnungs-Slider
+  private lidPivot: THREE.Group | null = null;
+  private lidOpenDeg = 28;
+  private foldedBoxCenter: THREE.Vector3 | null = null;
+  private foldedBoxSize = 100;
 
   // Sanfte Drehpunkt-Animation beim Anklicken einer Platte
   private targetGoal: THREE.Vector3 | null = null;
@@ -224,8 +230,15 @@ export class Preview3DViewer {
     this.onFocusChange?.(this.focusedPlateIndex, this.plates.length);
   }
 
-  public updateMeshes(items: Preview3DItem[], page: PageInfo, fitCamera = false): void {
-    // Alte Geometrien & Materialien sauber freigeben
+  public setLidOpenAngle(deg: number): void {
+    this.lidOpenDeg = Math.max(0, Math.min(115, deg));
+    if (this.lidPivot) {
+      // Deckel klappt um die vordere Oberkante (y = -B/2, z = H) nach vorne/oben auf
+      this.lidPivot.rotation.x = (this.lidOpenDeg * Math.PI) / 180;
+    }
+  }
+
+  private clearModelGroup(): void {
     while (this.modelGroup.children.length > 0) {
       const child = this.modelGroup.children[0];
       this.modelGroup.remove(child);
@@ -236,12 +249,143 @@ export class Preview3DViewer {
         else if (mat) mat.dispose();
       });
     }
-
     this.bodyMaterials = [];
     this.edgeMaterials = [];
     this.plateMaterials = [];
     this.plates = [];
     this.pickables = [];
+    this.lidPivot = null;
+    this.foldedBoxCenter = null;
+  }
+
+  private makePartGroup(meshData: MeshData3D): THREE.Group {
+    const bodyColor = new THREE.Color(this.modelColorHex);
+    const edgeColor = this.computeEdgeColor(this.modelColorHex);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(meshData.vertices, 3));
+    geo.setIndex(new THREE.BufferAttribute(meshData.indices, 1));
+    geo.computeVertexNormals();
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: bodyColor,
+      roughness: 0.42,
+      metalness: 0.06,
+      side: THREE.DoubleSide,
+    });
+    this.bodyMaterials.push(bodyMat);
+
+    const mesh = new THREE.Mesh(geo, bodyMat);
+    const edgeMat = new THREE.LineBasicMaterial({
+      color: edgeColor,
+      transparent: true,
+      opacity: 0.38,
+    });
+    this.edgeMaterials.push(edgeMat);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), edgeMat);
+
+    const grp = new THREE.Group();
+    grp.add(mesh);
+    grp.add(edges);
+    return grp;
+  }
+
+  /** Zeigt die fertig zusammengefaltete 3D-Schachtel inkl. beweglichem Klappdeckel. */
+  public updateFoldedBox(meshes: FoldedBoxMeshes, cfg: BoxConfigMM, fitCamera = false): void {
+    this.clearModelGroup();
+
+    const { L, B, H } = cfg;
+    const t = Math.max(0.35, cfg.matT);
+    const boxRoot = new THREE.Group();
+
+    // 1. Boden (flach auf z = 0)
+    const bottom = this.makePartGroup(meshes.bottom);
+    bottom.position.set(-L / 2, -B / 2, 0);
+    boxRoot.add(bottom);
+
+    // 2. Vorderseite (Schauseite mit Sichtfenster, y = -B/2, zeigt nach -Y zur Kamera)
+    const frontWin = this.makePartGroup(meshes.frontWindowWall);
+    frontWin.rotation.x = Math.PI / 2;
+    frontWin.position.set(-L / 2, -B / 2 + t, 0);
+    boxRoot.add(frontWin);
+
+    // 3. Rückseite (mit Daumenloch, y = +B/2)
+    const backThumb = this.makePartGroup(meshes.backThumbWall);
+    backThumb.rotation.x = Math.PI / 2;
+    backThumb.position.set(-L / 2, B / 2, 0);
+    boxRoot.add(backThumb);
+
+    // 4. Linke Seitenwand (x = -L/2)
+    const leftWall = this.makePartGroup(meshes.sideWall);
+    leftWall.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ');
+    leftWall.position.set(-L / 2, -B / 2, 0);
+    boxRoot.add(leftWall);
+
+    // 5. Rechte Seitenwand (x = +L/2)
+    const rightWall = this.makePartGroup(meshes.sideWall);
+    rightWall.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ');
+    rightWall.position.set(L / 2 - t, -B / 2, 0);
+    boxRoot.add(rightWall);
+
+    // 6. Obere Staublaschen (leicht nach innen geklappt unter dem Deckel)
+    const dustLeft = this.makePartGroup(meshes.dustFlap);
+    dustLeft.rotation.z = Math.PI / 2;
+    dustLeft.rotation.y = 0.08;
+    dustLeft.position.set(-L / 2 + t, -B / 2, H - t * 1.6);
+    boxRoot.add(dustLeft);
+
+    const dustRight = this.makePartGroup(meshes.dustFlap);
+    dustRight.rotation.z = Math.PI / 2;
+    dustRight.rotation.y = Math.PI - 0.08;
+    dustRight.position.set(L / 2 - t, -B / 2, H - t * 0.6);
+    boxRoot.add(dustRight);
+
+    // 7. Deckel + Einstecklasche am Gelenk (Oberkante der Vorderseite: y = -B/2, z = H)
+    const lidPivot = new THREE.Group();
+    lidPivot.position.set(0, -B / 2, H);
+
+    const lid = this.makePartGroup(meshes.lid);
+    lid.position.set(-L / 2, 0, -t);
+    lidPivot.add(lid);
+
+    if (meshes.tuckFlap) {
+      const tuck = this.makePartGroup(meshes.tuckFlap);
+      // Von der Hinterkante des Deckels (y = B - t) 90° nach unten (-Z) geklappt
+      tuck.rotation.x = -Math.PI / 2;
+      tuck.position.set(-L / 2, B - t * 1.2, -t);
+      lidPivot.add(tuck);
+    }
+
+    this.lidPivot = lidPivot;
+    this.setLidOpenAngle(this.lidOpenDeg);
+    boxRoot.add(lidPivot);
+
+    // Dezente Boden-Schattenplatte als Standfläche
+    const padSize = Math.max(L, B) * 1.8;
+    const padGeo = new THREE.PlaneGeometry(padSize, padSize);
+    const padMat = new THREE.MeshBasicMaterial({
+      color: this.isDark ? 0x1e293b : 0xe2e8f0,
+      side: THREE.DoubleSide,
+    });
+    this.plateMaterials.push(padMat);
+    const pad = new THREE.Mesh(padGeo, padMat);
+    pad.position.set(0, 0, -0.2);
+    boxRoot.add(pad);
+
+    this.modelGroup.add(boxRoot);
+    this.modelGroup.position.set(0, 0, 0);
+
+    this.foldedBoxCenter = new THREE.Vector3(0, 0, H * 0.5);
+    this.foldedBoxSize = Math.max(L, B, H) * 1.45;
+    this.onFocusChange?.(0, 1);
+
+    if (fitCamera) {
+      this.resetCamera();
+    }
+  }
+
+  public updateMeshes(items: Preview3DItem[], page: PageInfo, fitCamera = false): void {
+    this.clearModelGroup();
 
     const bodyColor = new THREE.Color(this.modelColorHex);
     const edgeColor = this.computeEdgeColor(this.modelColorHex);
@@ -336,6 +480,16 @@ export class Preview3DViewer {
   }
 
   public resetCamera(): void {
+    if (this.foldedBoxCenter) {
+      const c = this.foldedBoxCenter;
+      const dist = Math.max(this.foldedBoxSize, 75) * 1.35;
+      this.targetGoal = null;
+      this.cameraGoal = null;
+      this.controls.target.copy(c);
+      this.camera.position.set(c.x + dist * 0.62, c.y - dist * 0.95, c.z + dist * 0.52);
+      this.controls.update();
+      return;
+    }
     if (this.plates.length === 0) return;
     this.focusPlate(0, false);
   }

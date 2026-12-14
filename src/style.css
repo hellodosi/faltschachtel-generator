@@ -88,6 +88,18 @@ html, body {
   gap: 10px;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lang-btn {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
 .brand-title {
   font-size: 1.1rem;
   font-weight: 700;
@@ -313,6 +325,21 @@ select {
   flex-wrap: wrap;
 }
 
+.view-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-title-pill {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--seg-bg);
+}
+
 .view-tabs {
   display: inline-flex;
   background: var(--seg-bg);
@@ -391,11 +418,54 @@ select {
   flex-wrap: wrap;
 }
 
+.controls-2d,
 .controls-3d {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.zoom-btn {
+  width: 26px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--input-border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zoom-btn:hover {
+  background: var(--panel-alt);
+  border-color: var(--muted);
+}
+
+.zoom-label {
+  min-width: 40px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.lid-slider-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#lid-angle-slider {
+  width: 90px;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .color-picker-group {
@@ -504,15 +574,13 @@ select {
   border-radius: 8px;
   box-shadow: var(--card-shadow);
   padding: 6px;
-  max-width: 440px;
-  max-height: 70vh;
+  box-sizing: content-box;
   display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .page-svg {
-  width: 100%;
-  height: auto;
-  max-height: 66vh;
   display: block;
 }
 

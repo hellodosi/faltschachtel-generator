@@ -11,47 +11,48 @@
         <header class="brand">
           <div class="brand-row">
             <div>
-              <div class="brand-title">Faltschachtel-Generator</div>
-              <div class="brand-sub">PDF · Plotter-SVG · 3D-Druck (STL / 3MF)</div>
+              <div class="brand-title" data-i18n="appTitle">Faltschachtel-Generator</div>
+              <div class="brand-sub" data-i18n="appSubtitle">PDF · Plotter-SVG · 3D-Druck (STL / 3MF)</div>
             </div>
-            <button
-              type="button"
-              id="btn-theme-toggle"
-              class="icon-btn"
-              title="Hell-/Dunkelmodus umschalten"
-              aria-label="Hell-/Dunkelmodus umschalten"
-            >🌙</button>
+            <div class="header-actions">
+              <button type="button" id="btn-lang-toggle" class="icon-btn lang-btn" title="Switch language">EN</button>
+              <button
+                type="button"
+                id="btn-theme-toggle"
+                class="icon-btn"
+                title="Hell-/Dunkelmodus umschalten"
+                aria-label="Toggle theme"
+              >🌙</button>
+            </div>
           </div>
         </header>
 
         <form id="params-form" class="form" autocomplete="off">
           <!-- Ausgabemodus -->
           <section class="section">
-            <h2 class="section-title">Ausgabemodus</h2>
+            <h2 class="section-title" data-i18n="secOutputMode">Ausgabemodus</h2>
             <div class="segmented" id="output-target-group">
               <label class="seg-btn">
                 <input type="radio" name="outputTarget" value="paper" checked />
-                <span>Papier / Karton</span>
+                <span data-i18n="modePaper">Papier / Karton</span>
               </label>
               <label class="seg-btn">
                 <input type="radio" name="outputTarget" value="plotter" />
-                <span>Plotter</span>
+                <span data-i18n="modePlotter">Plotter</span>
               </label>
               <label class="seg-btn">
                 <input type="radio" name="outputTarget" value="3d" />
-                <span>3D-Druck</span>
+                <span data-i18n="mode3D">3D-Druck</span>
               </label>
             </div>
-            <p class="hint" id="mode-hint">
-              Papier/Karton: Mehrseitiges 1:1-PDF inkl. Kontroll-Maßstab. Bodenlaschen verdoppeln den Boden (je 50 %).
-            </p>
+            <p class="hint" id="mode-hint"></p>
           </section>
 
           <!-- Maße & Einheit -->
           <section class="section">
-            <h2 class="section-title">Maße &amp; Einheit</h2>
+            <h2 class="section-title" data-i18n="secDimensions">Maße &amp; Einheit</h2>
             <div class="row">
-              <label>Einheit</label>
+              <label data-i18n="unit">Einheit</label>
               <div class="radio-inline">
                 <label><input type="radio" name="unit" value="mm" checked /> mm</label>
                 <label><input type="radio" name="unit" value="cm" /> cm</label>
@@ -59,21 +60,21 @@
               </div>
             </div>
             <div class="row">
-              <label for="length">Länge</label>
+              <label for="length" data-i18n="length">Länge</label>
               <div class="input-unit">
                 <input id="length" name="length" type="number" step="1" min="5" value="50" />
                 <span class="u-label">mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="width">Breite</label>
+              <label for="width" data-i18n="width">Breite</label>
               <div class="input-unit">
                 <input id="width" name="width" type="number" step="1" min="5" value="50" />
                 <span class="u-label">mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="height">Höhe</label>
+              <label for="height" data-i18n="height">Höhe</label>
               <div class="input-unit">
                 <input id="height" name="height" type="number" step="1" min="5" value="60" />
                 <span class="u-label">mm</span>
@@ -83,44 +84,44 @@
 
           <!-- Details & Laschen -->
           <section class="section">
-            <h2 class="section-title">Details &amp; Laschen</h2>
+            <h2 class="section-title" data-i18n="secDetails">Details &amp; Laschen</h2>
             <div class="row">
-              <label for="thumbDiameter">Daumenlochdurchmesser</label>
+              <label for="thumbDiameter" data-i18n="thumbDiameter">Daumenlochdurchmesser</label>
               <div class="input-unit">
                 <input id="thumbDiameter" name="thumbDiameter" type="number" step="1" min="0" value="20" />
                 <span class="u-label">mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="tuckFlap">Einstecklaschengröße</label>
+              <label for="tuckFlap" data-i18n="tuckFlap">Einstecklaschengröße</label>
               <div class="input-unit">
                 <input id="tuckFlap" name="tuckFlap" type="number" step="1" min="0" value="15" />
                 <span class="u-label">mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="glueWidth">Klebeflächengröße</label>
+              <label for="glueWidth" data-i18n="glueWidth">Klebeflächengröße</label>
               <div class="input-unit">
                 <input id="glueWidth" name="glueWidth" type="number" step="0.5" min="0" value="10" />
                 <span class="u-label">mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="glueAngle">Klebeflächenwinkel</label>
+              <label for="glueAngle" data-i18n="glueAngle">Klebeflächenwinkel</label>
               <div class="input-unit">
                 <input id="glueAngle" name="glueAngle" type="number" step="1" min="30" max="90" value="60" />
                 <span>°</span>
               </div>
             </div>
             <div class="row">
-              <label for="materialThickness">Materialdicke</label>
+              <label for="materialThickness" data-i18n="materialThickness">Materialdicke</label>
               <div class="input-unit">
                 <input id="materialThickness" name="materialThickness" type="number" step="0.1" min="0.1" value="0.5" />
                 <span class="u-label">mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="cornerRadius">Radius abgerundete Ecken</label>
+              <label for="cornerRadius" data-i18n="cornerRadius">Radius abgerundete Ecken</label>
               <div class="input-unit">
                 <input id="cornerRadius" name="cornerRadius" type="number" step="0.5" min="0" value="10" />
                 <span class="u-label">mm</span>
@@ -131,36 +132,36 @@
           <!-- Sichtfenster (Vorderseite) -->
           <section class="section">
             <div class="section-head-toggle">
-              <h2 class="section-title">Sichtfenster (Vorderseite)</h2>
+              <h2 class="section-title" data-i18n="secWindow">Sichtfenster (Vorderseite)</h2>
               <label class="switch">
                 <input id="windowEnabled" name="windowEnabled" type="checkbox" />
-                <span>Aktiv</span>
+                <span data-i18n="active">Aktiv</span>
               </label>
             </div>
             <div id="window-fields" class="subfields hidden">
               <div class="row">
-                <label for="windowWidth">Fensterbreite</label>
+                <label for="windowWidth" data-i18n="windowWidth">Fensterbreite</label>
                 <div class="input-unit">
                   <input id="windowWidth" name="windowWidth" type="number" step="0.5" min="0" value="26" />
                   <span class="u-label">mm</span>
                 </div>
               </div>
               <div class="row">
-                <label for="windowHeight">Fensterhöhe</label>
+                <label for="windowHeight" data-i18n="windowHeight">Fensterhöhe</label>
                 <div class="input-unit">
                   <input id="windowHeight" name="windowHeight" type="number" step="0.5" min="0" value="36" />
                   <span class="u-label">mm</span>
                 </div>
               </div>
               <div class="row">
-                <label for="windowCornerRadius">Fenster-Eckenradius</label>
+                <label for="windowCornerRadius" data-i18n="windowCornerRadius">Fenster-Eckenradius</label>
                 <div class="input-unit">
                   <input id="windowCornerRadius" name="windowCornerRadius" type="number" step="0.5" min="0" value="4" />
                   <span class="u-label">mm</span>
                 </div>
               </div>
               <div class="row">
-                <label for="windowOffsetY">Vertikaler Versatz</label>
+                <label for="windowOffsetY" data-i18n="windowOffsetY">Vertikaler Versatz</label>
                 <div class="input-unit">
                   <input id="windowOffsetY" name="windowOffsetY" type="number" step="0.5" value="0" />
                   <span class="u-label">mm</span>
@@ -172,56 +173,56 @@
 
           <!-- PDF-Druckoptionen -->
           <section class="section" id="section-pdf">
-            <h2 class="section-title">PDF-Linien (Druck)</h2>
+            <h2 class="section-title" data-i18n="secPdfLines">PDF-Linien (Druck)</h2>
             <div class="row">
-              <label for="pdfLineWidth">Liniendicke</label>
+              <label for="pdfLineWidth" data-i18n="pdfLineWidth">Liniendicke</label>
               <div class="input-unit">
                 <input id="pdfLineWidth" name="pdfLineWidth" type="number" step="0.05" min="0.05" max="1.0" value="0.15" />
                 <span>mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="pdfLineColor">Linienfarbe</label>
+              <label for="pdfLineColor" data-i18n="pdfLineColor">Linienfarbe</label>
               <div class="color-picker-group">
-                <button type="button" class="pdf-swatch active" data-pdf-color="#9ca3af" style="background:#9ca3af" title="Hellgrau (unauffällig)"></button>
-                <button type="button" class="pdf-swatch" data-pdf-color="#64748b" style="background:#64748b" title="Mittelgrau"></button>
-                <button type="button" class="pdf-swatch" data-pdf-color="#111827" style="background:#111827" title="Schwarz"></button>
-                <button type="button" class="pdf-swatch" data-pdf-color="#c4185b" style="background:#c4185b" title="Magenta"></button>
-                <input type="color" id="pdfLineColor" name="pdfLineColor" value="#9ca3af" title="Eigene PDF-Linienfarbe" />
+                <button type="button" class="pdf-swatch active" data-pdf-color="#9ca3af" style="background:#9ca3af"></button>
+                <button type="button" class="pdf-swatch" data-pdf-color="#64748b" style="background:#64748b"></button>
+                <button type="button" class="pdf-swatch" data-pdf-color="#111827" style="background:#111827"></button>
+                <button type="button" class="pdf-swatch" data-pdf-color="#c4185b" style="background:#c4185b"></button>
+                <input type="color" id="pdfLineColor" name="pdfLineColor" value="#9ca3af" />
               </div>
             </div>
-            <p class="hint">
-              Gilt für den PDF-Export (dünn &amp; hellgrau = nach dem Ausschneiden kaum sichtbar).
+            <p class="hint" data-i18n="pdfHint">
+              Wird direkt in der 2D-Vorschau und im PDF-Export angezeigt.
             </p>
           </section>
 
           <!-- 3D-Druck Einstellungen -->
           <section class="section hidden" id="section-3d">
-            <h2 class="section-title">3D-Druck &amp; Falzkanten</h2>
+            <h2 class="section-title" data-i18n="sec3D">3D-Druck &amp; Falzkanten</h2>
             <div class="row">
-              <label for="foldThickness3D">Falzkantendicke</label>
+              <label for="foldThickness3D" data-i18n="foldThickness3D">Falzkantendicke</label>
               <div class="input-unit">
                 <input id="foldThickness3D" name="foldThickness3D" type="number" step="0.05" min="0.1" max="0.8" value="0.2" />
                 <span>mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="foldProfile3D">Falz-Profil</label>
+              <label for="foldProfile3D" data-i18n="foldProfile3D">Falz-Profil</label>
               <select id="foldProfile3D" name="foldProfile3D">
-                <option value="v_nut" selected>V-Nut (90° Gehrung)</option>
-                <option value="flach_nut">Flachnut</option>
+                <option value="v_nut" data-i18n="profileVGroove" selected>V-Nut (90° Gehrung)</option>
+                <option value="flach_nut" data-i18n="profileFlatGroove">Flachnut</option>
               </select>
             </div>
             <div class="row">
-              <label for="joineryMode3D">Klebenuten am Gegenstück</label>
+              <label for="joineryMode3D" data-i18n="joineryMode3D">Klebenuten am Gegenstück</label>
               <select id="joineryMode3D" name="joineryMode3D">
-                <option value="alle" selected>Alle Klebelaschen</option>
-                <option value="nur_trennlaschen">Nur Trenn-Klebelaschen</option>
-                <option value="aus">Aus</option>
+                <option value="alle" data-i18n="joineryAll" selected>Alle Klebelaschen</option>
+                <option value="nur_trennlaschen" data-i18n="joinerySeamOnly">Nur Trenn-Klebelaschen</option>
+                <option value="aus" data-i18n="joineryOff">Aus</option>
               </select>
             </div>
             <div class="row">
-              <label for="joineryClearance3D">Klebenut-Spiel (XY)</label>
+              <label for="joineryClearance3D" data-i18n="joineryClearance3D">Klebenut-Spiel (XY)</label>
               <div class="input-unit">
                 <input id="joineryClearance3D" name="joineryClearance3D" type="number" step="0.05" min="0" max="1" value="0.25" />
                 <span>mm</span>
@@ -233,19 +234,19 @@
           <section class="section">
             <h2 class="section-title" id="page-section-title">Seitengröße</h2>
             <div class="row">
-              <label for="pagePreset">Format</label>
+              <label for="pagePreset" data-i18n="format">Format</label>
               <select id="pagePreset" name="pagePreset"></select>
             </div>
             <div id="custom-page-fields" class="subfields hidden">
               <div class="row">
-                <label for="customPageWidth">Breite</label>
+                <label for="customPageWidth" data-i18n="customWidth">Breite</label>
                 <div class="input-unit">
                   <input id="customPageWidth" name="customPageWidth" type="number" step="5" min="40" value="210" />
                   <span>mm</span>
                 </div>
               </div>
               <div class="row">
-                <label for="customPageHeight">Höhe</label>
+                <label for="customPageHeight" data-i18n="customHeight">Höhe</label>
                 <div class="input-unit">
                   <input id="customPageHeight" name="customPageHeight" type="number" step="5" min="40" value="297" />
                   <span>mm</span>
@@ -253,21 +254,21 @@
               </div>
             </div>
             <div class="row">
-              <label for="pageMargin">Sicherheitsrand</label>
+              <label for="pageMargin" data-i18n="pageMargin">Sicherheitsrand</label>
               <div class="input-unit">
                 <input id="pageMargin" name="pageMargin" type="number" step="1" min="0" max="30" value="5" />
                 <span>mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="seamGlueWidth">Trenn-Klebelasche (0=Auto)</label>
+              <label for="seamGlueWidth" data-i18n="seamGlueWidth">Trenn-Klebelasche (0=Auto)</label>
               <div class="input-unit">
                 <input id="seamGlueWidth" name="seamGlueWidth" type="number" step="1" min="0" value="0" />
                 <span class="u-label">mm</span>
               </div>
             </div>
             <div class="row">
-              <label for="autoRotate">Automatisch 90° drehen</label>
+              <label for="autoRotate" data-i18n="autoRotate">Automatisch 90° drehen</label>
               <input id="autoRotate" name="autoRotate" type="checkbox" checked />
             </div>
           </section>
@@ -276,9 +277,12 @@
 
       <main class="workspace">
         <div class="toolbar">
-          <div class="view-tabs">
-            <button type="button" class="tab-btn active" data-view="2d">2D-Schnittplan</button>
-            <button type="button" class="tab-btn" data-view="3d">3D-Vorschau</button>
+          <div class="view-header">
+            <span id="view-2d-label" class="view-title-pill" data-i18n="tab2DLayout">2D-Schnittplan</span>
+            <div class="view-tabs hidden" id="tabs-3d">
+              <button type="button" class="tab-btn active" data-3d-subview="plates" data-i18n="tab3DPlates">Druckplatten (flach)</button>
+              <button type="button" class="tab-btn" data-3d-subview="folded" data-i18n="tab3DFolded">Fertige Box (gefaltet)</button>
+            </div>
           </div>
 
           <div class="export-actions">
@@ -291,20 +295,35 @@
 
         <div class="status-bar" id="status-bar">
           <span id="status-summary">Initialisiere Geometrie-Engine…</span>
+
+          <!-- 2D Zoom Controls -->
+          <div class="controls-2d" id="controls-2d">
+            <button type="button" id="btn-zoom-out" class="zoom-btn" title="Verkleinern">−</button>
+            <span id="zoom-label" class="zoom-label">100%</span>
+            <button type="button" id="btn-zoom-in" class="zoom-btn" title="Vergrößern">+</button>
+            <button type="button" id="btn-zoom-fit" class="btn-link" data-i18n="zoomFit">Einpassen</button>
+          </div>
+
+          <!-- 3D Controls (Farbe, Deckel-Slider, Drehpunkt, Kamera-Reset) -->
           <div class="controls-3d hidden" id="controls-3d">
-            <div class="color-picker-group" title="Vorschau-Farbe wählen">
-              <span class="color-label">Farbe:</span>
-              <button type="button" class="swatch active" data-color="#8c96a6" style="background:#8c96a6" title="Neutralgrau"></button>
-              <button type="button" class="swatch" data-color="#334155" style="background:#334155" title="Anthrazit"></button>
-              <button type="button" class="swatch" data-color="#e5e7eb" style="background:#e5e7eb" title="Weiß"></button>
-              <button type="button" class="swatch" data-color="#3b82f6" style="background:#3b82f6" title="Blau"></button>
-              <button type="button" class="swatch" data-color="#ea580c" style="background:#ea580c" title="Orange"></button>
-              <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a" title="Grün"></button>
-              <input type="color" id="input-3d-color" value="#8c96a6" title="Eigene Farbe wählen" />
+            <div class="color-picker-group">
+              <span class="color-label" data-i18n="colorLabel">Farbe:</span>
+              <button type="button" class="swatch active" data-color="#8c96a6" style="background:#8c96a6"></button>
+              <button type="button" class="swatch" data-color="#334155" style="background:#334155"></button>
+              <button type="button" class="swatch" data-color="#e5e7eb" style="background:#e5e7eb"></button>
+              <button type="button" class="swatch" data-color="#3b82f6" style="background:#3b82f6"></button>
+              <button type="button" class="swatch" data-color="#ea580c" style="background:#ea580c"></button>
+              <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a"></button>
+              <input type="color" id="input-3d-color" value="#8c96a6" />
             </div>
             <span class="divider"></span>
+            <div class="lid-slider-group hidden" id="lid-slider-group">
+              <span class="color-label" data-i18n="lidOpenLabel">Deckel:</span>
+              <input type="range" id="lid-angle-slider" min="0" max="115" step="1" value="28" />
+              <span id="lid-angle-val" class="zoom-label">28°</span>
+            </div>
             <span id="plate-focus-hint" class="plate-hint hidden"></span>
-            <button type="button" id="btn-reset-cam" class="btn-link">Kamera zurücksetzen</button>
+            <button type="button" id="btn-reset-cam" class="btn-link" data-i18n="resetCamera">Kamera zurücksetzen</button>
           </div>
         </div>
 
@@ -313,7 +332,7 @@
           <div id="view-3d" class="view-panel hidden"></div>
           <div id="loading-overlay" class="loading-overlay">
             <div class="spinner"></div>
-            <div>Lade Manifold-3D Engine…</div>
+            <div id="loading-text" data-i18n="loadingEngine">Lade Manifold-3D Engine…</div>
           </div>
         </div>
       </main>

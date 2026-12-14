@@ -2,9 +2,11 @@ import './style.css';
 import { type ManifoldToplevel } from 'manifold-3d';
 import { seamTabThickness3D, windowEffectiveDims, windowMaxSize } from './core/boxGeometry';
 import {
+  buildFoldedBoxMeshes,
   buildTile2D,
   buildTile3DMesh,
   BuiltTile2D,
+  FoldedBoxMeshes,
   initManifold,
   MeshData3D,
 } from './core/manifoldEngine';
@@ -29,15 +31,19 @@ import { exportPDF } from './exporters/pdfExporter';
 import { exportSTL } from './exporters/stlExporter';
 import { exportSVG } from './exporters/svgExporter';
 import { export3MF, ThreeMFPart } from './exporters/threemfExporter';
+import { detectInitialLang, I18N, Lang, saveLang, Translations } from './i18n';
 import { renderPreview2D } from './ui/preview2d';
 import { Preview3DViewer } from './ui/preview3d';
 
 let wasm: ManifoldToplevel | null = null;
 let viewer3D: Preview3DViewer | null = null;
-let activeView: '2d' | '3d' = '2d';
-let first3DRender = true;
+let subView3D: 'plates' | 'folded' = 'plates';
+let firstPlatesRender = true;
+let firstFoldedRender = true;
 let current3DColor = '#8c96a6';
 let isDarkTheme = false;
+let currentLang: Lang = detectInitialLang();
+let zoom2D = 1.0;
 
 let currentParams: BoxParams = { ...DEFAULT_PARAMS };
 let currentCfg: BoxConfigMM = paramsToConfigMM(currentParams);
@@ -45,8 +51,12 @@ let currentPage: PageInfo = getPageInfo(currentParams);
 let currentTiles: TileSpec[] = [];
 let currentBuilt2D: BuiltTile2D[] = [];
 let currentMeshes3D: MeshData3D[] | null = null;
-let populatedTargetForPresets: OutputTarget | null = null;
+let currentFoldedMeshes: FoldedBoxMeshes | null = null;
+let populatedPresetKey = '';
 let prevWindowEnabled = false;
+let lastPlateFocus = { idx: 0, total: 1 };
+
+const t = (): Translations => I18N[currentLang];
 
 // DOM-Elemente
 const form = document.getElementById('params-form') as HTMLFormElement;
@@ -67,17 +77,93 @@ const statusSummary = document.getElementById('status-summary') as HTMLElement;
 const loadingOverlay = document.getElementById('loading-overlay') as HTMLElement;
 const view2DEl = document.getElementById('view-2d') as HTMLElement;
 const view3DEl = document.getElementById('view-3d') as HTMLElement;
+const view2DLabel = document.getElementById('view-2d-label') as HTMLElement;
+const tabs3D = document.getElementById('tabs-3d') as HTMLElement;
+const tab3DButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#tabs-3d .tab-btn'));
+const controls2D = document.getElementById('controls-2d') as HTMLElement;
 const controls3D = document.getElementById('controls-3d') as HTMLElement;
+const lidSliderGroup = document.getElementById('lid-slider-group') as HTMLElement;
+const lidAngleSlider = document.getElementById('lid-angle-slider') as HTMLInputElement;
+const lidAngleVal = document.getElementById('lid-angle-val') as HTMLElement;
 const plateFocusHint = document.getElementById('plate-focus-hint') as HTMLElement;
+const btnZoomOut = document.getElementById('btn-zoom-out') as HTMLButtonElement;
+const btnZoomIn = document.getElementById('btn-zoom-in') as HTMLButtonElement;
+const btnZoomFit = document.getElementById('btn-zoom-fit') as HTMLButtonElement;
+const zoomLabel = document.getElementById('zoom-label') as HTMLElement;
 const btnResetCam = document.getElementById('btn-reset-cam') as HTMLButtonElement;
 const btnThemeToggle = document.getElementById('btn-theme-toggle') as HTMLButtonElement;
+const btnLangToggle = document.getElementById('btn-lang-toggle') as HTMLButtonElement;
 const colorInput3D = document.getElementById('input-3d-color') as HTMLInputElement;
 const swatchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.swatch'));
 const btnPDF = document.getElementById('btn-export-pdf') as HTMLButtonElement;
 const btnSVG = document.getElementById('btn-export-svg') as HTMLButtonElement;
 const btnSTL = document.getElementById('btn-export-stl') as HTMLButtonElement;
 const btn3MF = document.getElementById('btn-export-3mf') as HTMLButtonElement;
-const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tab-btn'));
+
+// ----------------------------------------------------------------------------
+// i18n anwenden
+// ----------------------------------------------------------------------------
+function translatePresetLabel(key: PagePreset): string {
+  if (key === 'Benutzerdefiniert') return t().presetCustom;
+  if (key === 'Unbegrenzt') return t().presetUnlimited;
+  return PAGE_PRESETS[key].label;
+}
+
+function translatePresetGroup(group: string): string {
+  if (group === 'Papierformate') return t().presetGroupPaper;
+  if (group === 'Brother & Laser') return t().presetGroupBrotherLaser;
+  if (group === '3D-Drucker') return t().presetGroup3D;
+  if (group === 'Sonstige') return t().presetGroupOther;
+  return group;
+}
+
+function applyLanguage(): void {
+  const tr = t();
+  document.documentElement.lang = currentLang;
+  document.title = `${tr.appTitle} — PDF, SVG, STL & 3MF`;
+
+  btnLangToggle.textContent = currentLang === 'de' ? 'EN' : 'DE';
+  btnLangToggle.title = tr.langSwitchTitle;
+
+  document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
+    const key = el.dataset.i18n as keyof Translations;
+    const val = tr[key];
+    if (typeof val === 'string') {
+      el.textContent = val;
+    }
+  });
+
+  // Tooltips aktualisieren
+  btnThemeToggle.title = isDarkTheme ? tr.themeToLight : tr.themeToDark;
+  btnZoomOut.title = tr.zoomOut;
+  btnZoomIn.title = tr.zoomIn;
+  colorInput3D.title = tr.colorCustom;
+
+  const pdfSwatchTitles = [tr.swatchLightGray, tr.swatchMidGray, tr.swatchBlack, tr.swatchMagenta];
+  pdfSwatchButtons.forEach((b, i) => { if (pdfSwatchTitles[i]) b.title = pdfSwatchTitles[i]; });
+
+  const c3dTitles = [
+    tr.colorNeutralGray,
+    tr.colorCharcoal,
+    tr.colorWhite,
+    tr.colorBlue,
+    tr.colorOrange,
+    tr.colorGreen,
+  ];
+  swatchButtons.forEach((b, i) => { if (c3dTitles[i]) b.title = c3dTitles[i]; });
+
+  // Presets neu befüllen (übersetzte Gruppen & Custom/Unlimited)
+  populatedPresetKey = '';
+  populatePagePresets(currentParams.outputTarget, currentParams.pagePreset);
+  updatePlateFocusHint(lastPlateFocus.idx, lastPlateFocus.total);
+}
+
+btnLangToggle.addEventListener('click', () => {
+  currentLang = currentLang === 'de' ? 'en' : 'de';
+  saveLang(currentLang);
+  applyLanguage();
+  recompute();
+});
 
 // ----------------------------------------------------------------------------
 // Theme / Darkmode (automatische OS-Erkennung + manueller Umschalter)
@@ -89,7 +175,7 @@ function applyTheme(dark: boolean): void {
   isDarkTheme = dark;
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   btnThemeToggle.textContent = dark ? '☀️' : '🌙';
-  btnThemeToggle.title = dark ? 'In den Hellmodus wechseln' : 'In den Dunkelmodus wechseln';
+  btnThemeToggle.title = dark ? t().themeToLight : t().themeToDark;
   viewer3D?.setDarkMode(dark);
 }
 
@@ -121,15 +207,15 @@ function populatePagePresets(target: OutputTarget, preferred?: PagePreset): Page
   const selected: PagePreset =
     preferred && allowed.includes(preferred) ? preferred : defaultPresetForTarget(target);
 
-  if (populatedTargetForPresets === target) {
+  const keyStr = `${target}:${currentLang}`;
+  if (populatedPresetKey === keyStr) {
     pagePresetSelect.value = selected;
     return selected;
   }
 
-  populatedTargetForPresets = target;
+  populatedPresetKey = keyStr;
   pagePresetSelect.innerHTML = '';
 
-  // Nach Gruppe sortiert als <optgroup> einfügen (bei Plotter & 3D super übersichtlich)
   const groups = new Map<string, PagePreset[]>();
   for (const key of allowed) {
     const g = PAGE_PRESETS[key].group ?? 'Formate';
@@ -142,18 +228,18 @@ function populatePagePresets(target: OutputTarget, preferred?: PagePreset): Page
     for (const key of allowed) {
       const opt = document.createElement('option');
       opt.value = key;
-      opt.textContent = PAGE_PRESETS[key].label;
+      opt.textContent = translatePresetLabel(key);
       if (key === selected) opt.selected = true;
       pagePresetSelect.appendChild(opt);
     }
   } else {
     for (const [groupName, keys] of groups.entries()) {
       const og = document.createElement('optgroup');
-      og.label = groupName;
+      og.label = translatePresetGroup(groupName);
       for (const key of keys) {
         const opt = document.createElement('option');
         opt.value = key;
-        opt.textContent = PAGE_PRESETS[key].label;
+        opt.textContent = translatePresetLabel(key);
         if (key === selected) opt.selected = true;
         og.appendChild(opt);
       }
@@ -164,10 +250,10 @@ function populatePagePresets(target: OutputTarget, preferred?: PagePreset): Page
   pagePresetSelect.value = selected;
   pageSectionTitle.textContent =
     target === '3d'
-      ? 'Druckbett / 3D-Drucker'
+      ? t().secPage3D
       : target === 'plotter'
-        ? 'Plotter-Matte / Format'
-        : 'Seitengröße';
+        ? t().secPagePlotter
+        : t().secPagePaper;
 
   return selected;
 }
@@ -186,6 +272,7 @@ function readFormParams(): BoxParams {
     return Number.isFinite(v) ? v : fallback;
   };
   const checked = (id: string) => (document.getElementById(id) as HTMLInputElement).checked;
+  const target = (fd.get('outputTarget') as OutputTarget) || 'paper';
 
   return {
     unit: (fd.get('unit') as Unit) || 'mm',
@@ -205,14 +292,14 @@ function readFormParams(): BoxParams {
     windowCornerRadius: num('windowCornerRadius', 4),
     windowOffsetY: num('windowOffsetY', 0),
 
-    outputTarget: (fd.get('outputTarget') as OutputTarget) || 'paper',
+    outputTarget: target,
     foldThickness3D: num('foldThickness3D', 0.2),
     foldProfile3D: (fd.get('foldProfile3D') as BoxParams['foldProfile3D']) || 'v_nut',
     foldGrooveWidthOverride: 0,
     joineryMode3D: (fd.get('joineryMode3D') as BoxParams['joineryMode3D']) || 'alle',
     joineryClearance3D: num('joineryClearance3D', 0.25),
 
-    pagePreset: (fd.get('pagePreset') as PagePreset) || defaultPresetForTarget((fd.get('outputTarget') as OutputTarget) || 'paper'),
+    pagePreset: (fd.get('pagePreset') as PagePreset) || defaultPresetForTarget(target),
     customPageWidth: num('customPageWidth', 210),
     customPageHeight: num('customPageHeight', 297),
     pageMargin: num('pageMargin', 5),
@@ -224,10 +311,6 @@ function readFormParams(): BoxParams {
   };
 }
 
-/**
- * Stellt sicher, dass das Sichtfenster beim Aktivieren auf Maximalgröße gesetzt wird
- * und keine größeren Maße im Formular zulässt (sofortige Korrektur auf das Maximum).
- */
 function enforceWindowLimits(justEnabled: boolean): void {
   const cfg = paramsToConfigMM(currentParams);
   const { maxW, maxH } = windowMaxSize(cfg);
@@ -265,40 +348,30 @@ function enforceWindowLimits(justEnabled: boolean): void {
   }
 }
 
-function updateUIState(prevTarget: OutputTarget): void {
+function updateUIState(): void {
   const p = currentParams;
+  const tr = t();
 
-  // Presets je nach Ausgabemodus aktualisieren
   p.pagePreset = populatePagePresets(p.outputTarget, p.pagePreset);
 
-  // Einheiten-Labels aktualisieren
   document.querySelectorAll('.u-label').forEach((el) => {
     el.textContent = p.unit;
   });
 
-  // Sichtbarkeit Untergruppen
-  windowFields.classList.toggle('hidden', !p.windowEnabled);
-  customPageFields.classList.toggle('hidden', p.pagePreset !== 'Benutzerdefiniert');
-  sectionPDF.classList.toggle('hidden', p.outputTarget !== 'paper');
-  section3D.classList.toggle('hidden', p.outputTarget !== '3d');
-
-  // Hinweis zum Ausgabemodus
-  if (p.outputTarget === '3d') {
-    modeHint.textContent =
-      '3D-Druck: Dicke = Materialdicke, Falzkanten = 0,2 mm Filmscharniere, einheitliche Klebelaschen & Nuten.';
-  } else if (p.outputTarget === 'plotter') {
-    modeHint.textContent =
-      'Plotter: SVG mit getrennten Schnitt- (Rot) & Falz-Layern (Blau). Bodenlaschen je 50 %.';
-  } else {
-    modeHint.textContent =
-      'Papier/Karton: Mehrseitiges 1:1-PDF inkl. Kontroll-Maßstab. Bodenlaschen verdoppeln den Boden (je 50 %).';
-  }
-
-  // Kontextabhängige Export-Buttons (nur sinnvolle Formate anzeigen!)
   const isPaper = p.outputTarget === 'paper';
   const isPlotter = p.outputTarget === 'plotter';
   const is3D = p.outputTarget === '3d';
 
+  // Formular-Sektionen
+  windowFields.classList.toggle('hidden', !p.windowEnabled);
+  customPageFields.classList.toggle('hidden', p.pagePreset !== 'Benutzerdefiniert');
+  sectionPDF.classList.toggle('hidden', !isPaper);
+  section3D.classList.toggle('hidden', !is3D);
+
+  // Modus-Hinweis
+  modeHint.textContent = is3D ? tr.hint3D : isPlotter ? tr.hintPlotter : tr.hintPaper;
+
+  // Kontextabhängige Export-Buttons
   btnPDF.classList.toggle('hidden', !isPaper);
   btnSVG.classList.toggle('hidden', !(isPaper || isPlotter));
   btnSTL.classList.toggle('hidden', !is3D);
@@ -309,56 +382,54 @@ function updateUIState(prevTarget: OutputTarget): void {
   btn3MF.classList.toggle('btn-primary', is3D);
   btnSTL.classList.remove('btn-primary');
 
-  // Wenn Nutzer den Ausgabemodus wechselt, passende Ansicht wählen
-  if (prevTarget !== p.outputTarget) {
-    if (is3D) {
-      switchView('3d');
-    } else if (activeView === '3d') {
-      switchView('2d');
-    }
-  }
+  // Kontextabhängige Vorschau:
+  // - Papier / Plotter -> nur 2D-Vorschau + Zoom
+  // - 3D-Druck -> nur 3D-Vorschau (Tabs: Druckplatten / Fertige Box) + 3D-Controls
+  view2DLabel.classList.toggle('hidden', is3D);
+  tabs3D.classList.toggle('hidden', !is3D);
+  view2DEl.classList.toggle('hidden', is3D);
+  view3DEl.classList.toggle('hidden', !is3D);
+  controls2D.classList.toggle('hidden', is3D);
+  controls3D.classList.toggle('hidden', !is3D);
+  lidSliderGroup.classList.toggle('hidden', !(is3D && subView3D === 'folded'));
 }
 
 function updateExportButtonLabels(): void {
+  const tr = t();
   const multi = currentTiles.length > 1;
+  btnPDF.textContent = tr.btnPdf;
   btnSVG.textContent =
     currentParams.outputTarget === 'plotter'
       ? multi
-        ? 'SVG Plotter (ZIP)'
-        : 'SVG (Plotter)'
+        ? tr.btnSvgPlotterZip
+        : tr.btnSvgPlotter
       : multi
-        ? 'SVG (ZIP)'
-        : 'SVG';
-  btnSTL.textContent = multi ? 'STL (ZIP)' : 'STL';
-  btn3MF.textContent = '3MF';
+        ? tr.btnSvgZip
+        : tr.btnSvg;
+  btnSTL.textContent = multi ? tr.btnStlZip : tr.btnStl;
+  btn3MF.textContent = tr.btn3mf;
 }
 
 function updatePlateFocusHint(plateIdx: number, total: number): void {
-  if (total > 1) {
-    plateFocusHint.textContent = `Drehpunkt: Platte ${plateIdx + 1}/${total} (Klick wechselt)`;
+  lastPlateFocus = { idx: plateIdx, total };
+  if (currentParams.outputTarget === '3d' && subView3D === 'plates' && total > 1) {
+    plateFocusHint.textContent = t().platePivotHint(plateIdx + 1, total);
     plateFocusHint.classList.remove('hidden');
   } else {
     plateFocusHint.classList.add('hidden');
   }
 }
 
-function switchView(view: '2d' | '3d'): void {
-  activeView = view;
-  tabButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.view === view));
-  view2DEl.classList.toggle('hidden', view !== '2d');
-  view3DEl.classList.toggle('hidden', view !== '3d');
-  controls3D.classList.toggle('hidden', view !== '3d');
-
-  if (view === '3d') {
-    if (!viewer3D) {
-      viewer3D = new Preview3DViewer(view3DEl, {
-        initialColor: current3DColor,
-        initialDark: isDarkTheme,
-        onFocusChange: updatePlateFocusHint,
-      });
-    }
-    ensureMeshes3DAndRender();
+function ensureViewer3D(): Preview3DViewer {
+  if (!viewer3D) {
+    viewer3D = new Preview3DViewer(view3DEl, {
+      initialColor: current3DColor,
+      initialDark: isDarkTheme,
+      onFocusChange: updatePlateFocusHint,
+    });
+    viewer3D.setLidOpenAngle(parseFloat(lidAngleSlider.value));
   }
+  return viewer3D;
 }
 
 function ensureMeshes3D(): MeshData3D[] {
@@ -368,32 +439,51 @@ function ensureMeshes3D(): MeshData3D[] {
     const tiles3D = currentCfg.is3D
       ? currentTiles
       : computeAllTiles(cfg3D, currentPage.usableW, currentPage.usableH, currentParams.autoRotate);
-    currentMeshes3D = tiles3D.map((t) => buildTile3DMesh(wasm!, t, cfg3D));
+    currentMeshes3D = tiles3D.map((tItem) => buildTile3DMesh(wasm!, tItem, cfg3D));
   }
   return currentMeshes3D;
 }
 
-function ensureMeshes3DAndRender(): void {
-  if (!wasm || !viewer3D) return;
+function render3DActiveSubView(): void {
+  if (!wasm || currentParams.outputTarget !== '3d') return;
+  const v = ensureViewer3D();
   const cfg3D: BoxConfigMM = { ...currentCfg, is3D: true };
-  const tiles3D = currentCfg.is3D
-    ? currentTiles
-    : computeAllTiles(cfg3D, currentPage.usableW, currentPage.usableH, currentParams.autoRotate);
-  const meshes = ensureMeshes3D();
-  viewer3D.updateMeshes(
-    tiles3D.map((tile, i) => ({ tile, mesh: meshes[i] })),
-    currentPage,
-    first3DRender
-  );
-  first3DRender = false;
+
+  if (subView3D === 'folded') {
+    if (!currentFoldedMeshes) {
+      currentFoldedMeshes = buildFoldedBoxMeshes(wasm, cfg3D);
+    }
+    v.updateFoldedBox(currentFoldedMeshes, cfg3D, firstFoldedRender);
+    firstFoldedRender = false;
+  } else {
+    const meshes = ensureMeshes3D();
+    v.updateMeshes(
+      currentTiles.map((tile, i) => ({ tile, mesh: meshes[i] })),
+      currentPage,
+      firstPlatesRender
+    );
+    firstPlatesRender = false;
+  }
+}
+
+function render2DView(): void {
+  if (currentParams.outputTarget === '3d') return;
+  renderPreview2D(view2DEl, currentBuilt2D, currentPage, {
+    target: currentParams.outputTarget,
+    pdfLineWidth: currentParams.pdfLineWidth,
+    pdfLineColor: currentParams.pdfLineColor,
+    zoom: zoom2D,
+    t: t(),
+  });
+  zoomLabel.textContent = `${Math.round(zoom2D * 100)}%`;
 }
 
 function recompute(): void {
   if (!wasm) return;
+  const tr = t();
 
-  const prevTarget = currentParams.outputTarget;
   currentParams = readFormParams();
-  updateUIState(prevTarget);
+  updateUIState();
 
   const justEnabledWindow = currentParams.windowEnabled && !prevWindowEnabled;
   prevWindowEnabled = currentParams.windowEnabled;
@@ -407,45 +497,89 @@ function recompute(): void {
     currentPage.usableH,
     currentParams.autoRotate
   );
-  currentBuilt2D = currentTiles.map((t) => buildTile2D(wasm!, t, currentCfg));
+  currentBuilt2D = currentTiles.map((tItem) => buildTile2D(wasm!, tItem, currentCfg));
   currentMeshes3D = null;
+  currentFoldedMeshes = null;
 
   updateExportButtonLabels();
 
-  // Fenster-Hinweis aktualisieren
+  // Fenster-Hinweis
   if (currentCfg.windowEnabled) {
     const wInfo = windowEffectiveDims(currentCfg);
     const s = unitToMM(currentParams.unit);
     const maxWU = Math.floor((wInfo.maxW / s) * 10 + 1e-6) / 10;
     const maxHU = Math.floor((wInfo.maxH / s) * 10 + 1e-6) / 10;
-    windowLimitHint.textContent = `Maximal zulässig (Klebelaschen-Rand): ${maxWU} × ${maxHU} ${currentParams.unit}`;
+    windowLimitHint.textContent = tr.windowMaxHint(maxWU, maxHU, currentParams.unit);
     windowLimitHint.className = 'hint';
   }
 
-  // Statuszeile aktualisieren
+  // Statuszeile
   const n = currentTiles.length;
-  const partsTxt = n === 1 ? '1 Teil (passt komplett)' : `${n} Teile (mit Trenn-Klebelaschen)`;
+  const partsTxt = n === 1 ? tr.partSingle : tr.partMulti(n);
   let extra = '';
   if (currentCfg.is3D) {
     const actualT = Math.max(currentCfg.matT, currentCfg.foldT3D);
     const tabT = Math.round(seamTabThickness3D(actualT, currentCfg.foldT3D) * 100) / 100;
-    extra = `  ·  Wand ${Math.round(currentCfg.matT * 100) / 100} mm, Falz ${currentCfg.foldT3D} mm`;
+    extra = `  ·  ${tr.statusWall(Math.round(currentCfg.matT * 100) / 100, currentCfg.foldT3D)}`;
     if (currentCfg.joineryMode3D !== 'aus' && currentCfg.matT > currentCfg.foldT3D + 0.25) {
-      extra += `, Klebenut ${tabT} mm`;
+      extra += `, ${tr.statusJoinery(tabT)}`;
     }
   }
-  statusSummary.textContent = `${partsTxt}  ·  ${PAGE_PRESETS[currentPage.preset].label}${extra}`;
+  statusSummary.textContent = `${partsTxt}  ·  ${translatePresetLabel(currentPage.preset)}${extra}`;
 
-  // 2D-Vorschau rendern
-  renderPreview2D(view2DEl, currentBuilt2D, currentPage);
-
-  // 3D-Vorschau bei Bedarf sofort aktualisieren
-  if (activeView === '3d') {
-    ensureMeshes3DAndRender();
+  // Aktive Vorschau rendern
+  if (currentParams.outputTarget === '3d') {
+    render3DActiveSubView();
+  } else {
+    render2DView();
   }
 }
 
-// 3D-Farbauswahl Events
+// ----------------------------------------------------------------------------
+// Events
+// ----------------------------------------------------------------------------
+
+// 3D Sub-Tabs (Druckplatten / Fertige Box)
+tab3DButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const next = btn.dataset['3dSubview'] as 'plates' | 'folded';
+    if (next === subView3D) return;
+    subView3D = next;
+    tab3DButtons.forEach((b) => b.classList.toggle('active', b.dataset['3dSubview'] === next));
+    lidSliderGroup.classList.toggle('hidden', next !== 'folded');
+    if (next === 'plates') firstPlatesRender = true;
+    else firstFoldedRender = true;
+    render3DActiveSubView();
+    updatePlateFocusHint(lastPlateFocus.idx, lastPlateFocus.total);
+  });
+});
+
+// Deckel-Öffnungs-Slider
+lidAngleSlider.addEventListener('input', () => {
+  const deg = parseFloat(lidAngleSlider.value);
+  lidAngleVal.textContent = `${Math.round(deg)}°`;
+  viewer3D?.setLidOpenAngle(deg);
+});
+
+// 2D-Zoom Controls
+function setZoom2D(next: number): void {
+  zoom2D = Math.max(0.4, Math.min(3.5, Math.round(next * 100) / 100));
+  render2DView();
+}
+
+btnZoomOut.addEventListener('click', () => setZoom2D(zoom2D - 0.25));
+btnZoomIn.addEventListener('click', () => setZoom2D(zoom2D + 0.25));
+btnZoomFit.addEventListener('click', () => setZoom2D(1.0));
+
+// 2D-Vorschau bei Fenster-Resize neu skalieren
+const resizeObs2D = new ResizeObserver(() => {
+  if (currentParams.outputTarget !== '3d' && currentBuilt2D.length > 0) {
+    render2DView();
+  }
+});
+resizeObs2D.observe(view2DEl);
+
+// 3D-Farbauswahl
 function set3DColor(hex: string): void {
   current3DColor = hex;
   colorInput3D.value = hex;
@@ -465,13 +599,14 @@ colorInput3D.addEventListener('input', () => {
   set3DColor(colorInput3D.value);
 });
 
-// PDF-Linienfarbe Swatches
+// PDF-Linienfarbe Swatches (aktualisiert sofort auch die 2D-Vorschau!)
 function setPdfColor(hex: string): void {
   pdfLineColorInput.value = hex;
   currentParams.pdfLineColor = hex;
   pdfSwatchButtons.forEach((b) =>
     b.classList.toggle('active', b.dataset.pdfColor?.toLowerCase() === hex.toLowerCase())
   );
+  render2DView();
 }
 
 pdfSwatchButtons.forEach((btn) => {
@@ -484,7 +619,7 @@ pdfLineColorInput.addEventListener('input', () => {
   setPdfColor(pdfLineColorInput.value);
 });
 
-// Debounced Neuberechnung bei Eingaben
+// Debounced Neuberechnung bei Formular-Eingaben
 let debounceTimer = 0;
 form.addEventListener('input', () => {
   window.clearTimeout(debounceTimer);
@@ -493,13 +628,6 @@ form.addEventListener('input', () => {
 form.addEventListener('change', () => {
   window.clearTimeout(debounceTimer);
   recompute();
-});
-
-tabButtons.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const v = btn.dataset.view as '2d' | '3d';
-    switchView(v);
-  });
 });
 
 btnResetCam.addEventListener('click', () => {
@@ -512,6 +640,7 @@ btnPDF.addEventListener('click', () => {
   exportPDF(currentBuilt2D, currentCfg, currentPage, {
     lineWidth: currentParams.pdfLineWidth,
     lineColor: currentParams.pdfLineColor,
+    footerFormatter: t().pdfFooter,
   });
 });
 
@@ -545,20 +674,17 @@ btn3MF.addEventListener('click', async () => {
   btn3MF.disabled = true;
   try {
     const cfg3D: BoxConfigMM = { ...currentCfg, is3D: true };
-    const tiles3D = currentCfg.is3D
-      ? currentTiles
-      : computeAllTiles(cfg3D, currentPage.usableW, currentPage.usableH, currentParams.autoRotate);
     const meshes = ensureMeshes3D();
     const gap = 15;
     let cursorX = 0;
-    const parts: ThreeMFPart[] = tiles3D.map((t, i) => {
+    const parts: ThreeMFPart[] = currentTiles.map((tItem, i) => {
       const p: ThreeMFPart = {
         name: `Faltschachtel_Teil_${i + 1}`,
         mesh: meshes[i],
         offsetX: cursorX,
         offsetY: 0,
       };
-      cursorX += t.width + gap;
+      cursorX += tItem.width + gap;
       return p;
     });
     await export3MF(parts, cfg3D);
@@ -569,7 +695,7 @@ btn3MF.addEventListener('click', async () => {
 
 // Start
 initTheme();
-populatePagePresets(DEFAULT_PARAMS.outputTarget, DEFAULT_PARAMS.pagePreset);
+applyLanguage();
 
 initManifold()
   .then((m) => {
@@ -579,5 +705,5 @@ initManifold()
   })
   .catch((err) => {
     console.error('Manifold-3D Initialisierung fehlgeschlagen:', err);
-    loadingOverlay.innerHTML = `<div style="color:#b91c1c;padding:20px;text-align:center;">Fehler beim Laden der 3D-Engine: ${String(err)}</div>`;
+    loadingOverlay.innerHTML = `<div style="color:#b91c1c;padding:20px;text-align:center;">${t().engineError(String(err))}</div>`;
   });
