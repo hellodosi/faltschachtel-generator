@@ -196,6 +196,36 @@
             </p>
           </section>
 
+          <!-- Plotter-Optionen -->
+          <section class="section hidden" id="section-plotter">
+            <h2 class="section-title" data-i18n="secPlotter">Plotter-Falzkanten</h2>
+            <div class="row">
+              <label for="plotterFoldMode" data-i18n="plotterFoldMode">Falzkanten-Bearbeitung</label>
+              <select id="plotterFoldMode" name="plotterFoldMode">
+                <option value="perforate" data-i18n="plotterModePerforate" selected>Perforieren (Messer)</option>
+                <option value="score" data-i18n="plotterModeScore">Falzwerkzeug (separater Layer)</option>
+                <option value="none" data-i18n="plotterModeNone">Keine Falzkanten</option>
+              </select>
+            </div>
+            <div id="plotter-perf-fields" class="subfields">
+              <div class="row">
+                <label for="plotterDashLength" data-i18n="plotterDashLength">Schnittlänge</label>
+                <div class="input-unit">
+                  <input id="plotterDashLength" name="plotterDashLength" type="number" step="0.5" min="0.5" max="25" value="3" />
+                  <span>mm</span>
+                </div>
+              </div>
+              <div class="row">
+                <label for="plotterGapLength" data-i18n="plotterGapLength">Steg / Abstand</label>
+                <div class="input-unit">
+                  <input id="plotterGapLength" name="plotterGapLength" type="number" step="0.5" min="0.5" max="25" value="2" />
+                  <span>mm</span>
+                </div>
+              </div>
+            </div>
+            <p class="hint" id="plotter-fold-hint"></p>
+          </section>
+
           <!-- 3D-Druck Einstellungen -->
           <section class="section hidden" id="section-3d">
             <h2 class="section-title" data-i18n="sec3D">3D-Druck &amp; Falzkanten</h2>

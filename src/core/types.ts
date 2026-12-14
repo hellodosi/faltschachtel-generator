@@ -2,6 +2,8 @@ export type Unit = 'mm' | 'cm' | 'inch';
 
 export type OutputTarget = 'paper' | 'plotter' | '3d';
 
+export type PlotterFoldMode = 'perforate' | 'score' | 'none';
+
 export type FoldProfile3D = 'v_nut' | 'flach_nut';
 
 export type JoineryMode3D = 'alle' | 'nur_trennlaschen' | 'aus';
@@ -231,6 +233,11 @@ export interface BoxParams {
   // PDF-Druckoptionen
   pdfLineWidth: number; // mm
   pdfLineColor: string; // Hex, z.B. #9ca3af
+
+  // Plotter-Optionen
+  plotterFoldMode: PlotterFoldMode;
+  plotterDashLength: number; // mm
+  plotterGapLength: number;  // mm
 }
 
 /** Alle Maße normalisiert in Millimetern */
@@ -337,6 +344,10 @@ export const DEFAULT_PARAMS: BoxParams = {
 
   pdfLineWidth: 0.15,
   pdfLineColor: '#9ca3af',
+
+  plotterFoldMode: 'perforate',
+  plotterDashLength: 3.0,
+  plotterGapLength: 2.0,
 };
 
 export function unitToMM(unit: Unit): number {

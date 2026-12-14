@@ -32,6 +32,7 @@ export interface Translations {
   secDetails: string;
   secWindow: string;
   secPdfLines: string;
+  secPlotter: string;
   sec3D: string;
   secPagePaper: string;
   secPagePlotter: string;
@@ -73,6 +74,17 @@ export interface Translations {
   swatchMidGray: string;
   swatchBlack: string;
   swatchMagenta: string;
+
+  // Plotter options
+  plotterFoldMode: string;
+  plotterModePerforate: string;
+  plotterModeScore: string;
+  plotterModeNone: string;
+  plotterDashLength: string;
+  plotterGapLength: string;
+  plotterHintPerforate: string;
+  plotterHintScore: string;
+  plotterHintNone: string;
 
   // 3D options
   foldThickness3D: string;
@@ -165,6 +177,7 @@ const DE: Translations = {
   secDetails: 'Details & Laschen',
   secWindow: 'Sichtfenster (Vorderseite)',
   secPdfLines: 'PDF-Linien (Druck)',
+  secPlotter: 'Plotter-Falzkanten',
   sec3D: '3D-Druck & Falzkanten',
   secPagePaper: 'Seitengröße',
   secPagePlotter: 'Plotter-Matte / Format',
@@ -202,6 +215,16 @@ const DE: Translations = {
   swatchMidGray: 'Mittelgrau',
   swatchBlack: 'Schwarz',
   swatchMagenta: 'Magenta',
+
+  plotterFoldMode: 'Falzkanten-Bearbeitung',
+  plotterModePerforate: 'Perforieren (Messer)',
+  plotterModeScore: 'Falzwerkzeug (separater Layer)',
+  plotterModeNone: 'Keine Falzkanten',
+  plotterDashLength: 'Schnittlänge',
+  plotterGapLength: 'Steg / Abstand',
+  plotterHintPerforate: 'Exportiert echte Einzelschnitte (kein CSS-Dash), sodass jeder Plotter zuverlässig perforiert statt durchzuschneiden.',
+  plotterHintScore: 'Exportiert durchgezogene Falzlinien in einer eigenen blauen Gruppe (#score) — ideal für Cricut (auf „Falzen“ stellen), Silhouette (nach Linienfarbe), Brother & Laser.',
+  plotterHintNone: 'Exportiert nur die reine Außenkontur (inkl. Fenster & Daumenloch) ohne Falzlinien.',
 
   foldThickness3D: 'Falzkantendicke',
   foldProfile3D: 'Falz-Profil',
@@ -317,6 +340,7 @@ const EN: Translations = {
   secDetails: 'Details & Flaps',
   secWindow: 'Front Window',
   secPdfLines: 'PDF Lines (Print)',
+  secPlotter: 'Plotter Fold Lines',
   sec3D: '3D Print & Hinges',
   secPagePaper: 'Page Size',
   secPagePlotter: 'Plotter Mat / Size',
@@ -354,6 +378,16 @@ const EN: Translations = {
   swatchMidGray: 'Medium gray',
   swatchBlack: 'Black',
   swatchMagenta: 'Magenta',
+
+  plotterFoldMode: 'Fold line handling',
+  plotterModePerforate: 'Perforate (blade cuts)',
+  plotterModeScore: 'Scoring tool (separate layer)',
+  plotterModeNone: 'No fold lines',
+  plotterDashLength: 'Cut length',
+  plotterGapLength: 'Gap / bridge',
+  plotterHintPerforate: 'Exports real individual line segments (no CSS dasharray) so every plotter cuts clean perforations instead of solid lines.',
+  plotterHintScore: 'Exports solid fold lines in a separate blue group (#score) — ready for Cricut (set layer to Score), Silhouette (cut by color), Brother & lasers.',
+  plotterHintNone: 'Exports only the cut outline (including window & thumb notch) with no fold lines.',
 
   foldThickness3D: 'Hinge thickness',
   foldProfile3D: 'Fold groove profile',

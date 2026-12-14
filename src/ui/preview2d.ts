@@ -1,5 +1,6 @@
 import { PackedSheet, transformPlacedPoint } from '../core/nesting';
-import { OutputTarget, PageInfo } from '../core/types';
+import { OutputTarget, PageInfo, PlotterFoldMode } from '../core/types';
+import { buildPerforatedSegments } from '../exporters/svgExporter';
 import { Translations } from '../i18n';
 
 function fmt(n: number): string {
@@ -10,12 +11,17 @@ export interface Preview2DOptions {
   target: OutputTarget;
   pdfLineWidth: number;
   pdfLineColor: string;
+  plotterFoldMode: PlotterFoldMode;
+  plotterDashLength: number;
+  plotterGapLength: number;
   zoom: number; // 1.0 = Fit, >1 = vergrößert, <1 = verkleinert
   t: Translations;
 }
 
 /**
- * Rendert alle gepackten Seiten (PackedSheet) bildschirmfüllend mit Zoom-Unterstützung.
+ * Rendert alle gepackten Seiten (PackedSheet) auf weißem Blatt mit Zoom-Unterstützung.
+ * - 'paper':   Linienfarbe & -dicke entsprechen direkt dem PDF-Export.
+ * - 'plotter': Zeigt echte Perforations-Einzelschnitte, durchgezogene Score-Linien (Blau) oder keine Falzlinien.
  */
 export function renderPreview2D(
   container: HTMLElement,
@@ -70,26 +76,60 @@ export function renderPreview2D(
         cutPathParts.push(d);
       }
 
-      for (const [rawA, rawB] of part.built2D.foldLines) {
-        const a = transformPlacedPoint(rawA, part);
-        const b = transformPlacedPoint(rawB, part);
-        foldLineParts.push(
-          `<line x1="${fmt(toSvgX(a[0]))}" y1="${fmt(toSvgY(a[1]))}" x2="${fmt(toSvgX(b[0]))}" y2="${fmt(toSvgY(b[1]))}" />`
-        );
+      if (isPaper || options.plotterFoldMode !== 'none') {
+        for (const [rawA, rawB] of part.built2D.foldLines) {
+          const a = transformPlacedPoint(rawA, part);
+          const b = transformPlacedPoint(rawB, part);
+
+          if (!isPaper && options.plotterFoldMode === 'perforate') {
+            const segs = buildPerforatedSegments(
+              a,
+              b,
+              options.plotterDashLength,
+              options.plotterGapLength
+            );
+            for (const [s0, s1] of segs) {
+              foldLineParts.push(
+                `<line x1="${fmt(toSvgX(s0[0]))}" y1="${fmt(toSvgY(s0[1]))}" x2="${fmt(toSvgX(s1[0]))}" y2="${fmt(toSvgY(s1[1]))}" />`
+              );
+            }
+          } else {
+            foldLineParts.push(
+              `<line x1="${fmt(toSvgX(a[0]))}" y1="${fmt(toSvgY(a[1]))}" x2="${fmt(toSvgX(b[0]))}" y2="${fmt(toSvgY(b[1]))}" />`
+            );
+          }
+        }
       }
     }
 
-    const minVisibleMm = 0.7 / Math.max(0.2, pxPerMm);
-    const cutStroke = isPaper ? options.pdfLineColor : '#d91e5b';
-    const foldStroke = isPaper ? options.pdfLineColor : '#1d6fd6';
-    const fillColor = isPaper ? 'none' : '#f6f3ec';
-    const strokeW = isPaper
-      ? Math.max(minVisibleMm, options.pdfLineWidth)
-      : Math.max(minVisibleMm * 1.15, 0.35);
+    const minVisibleMm = 0.75 / Math.max(0.2, pxPerMm);
+    let cutStroke = options.pdfLineColor;
+    let foldStroke = options.pdfLineColor;
+    let strokeW = Math.max(minVisibleMm, options.pdfLineWidth);
+    let foldDashAttr = ' stroke-dasharray="3 2.5"';
+
+    if (!isPaper) {
+      strokeW = Math.max(minVisibleMm * 1.1, 0.25);
+      if (options.plotterFoldMode === 'score') {
+        cutStroke = '#1e293b';
+        foldStroke = '#2563eb';
+        foldDashAttr = ''; // Durchgezogene Falzlinie für Falzwerkzeug
+      } else {
+        // 'perforate' oder 'none': neutrales Dunkelgrau auf weißem Grund
+        cutStroke = '#1e293b';
+        foldStroke = '#1e293b';
+        foldDashAttr = ''; // Echte Einzelsegmente sind bereits gestückelt!
+      }
+    }
 
     const marginRect =
       page.width > 0 && page.margin > 0
         ? `<rect x="${fmt(page.margin)}" y="${fmt(page.margin)}" width="${fmt(page.usableW)}" height="${fmt(page.usableH)}" fill="none" stroke="#e2e8f0" stroke-width="${fmt(Math.max(0.3, minVisibleMm))}" stroke-dasharray="3 2" />`
+        : '';
+
+    const foldGroupSvg =
+      foldLineParts.length > 0
+        ? `<g stroke="${foldStroke}" stroke-width="${fmt(strokeW)}"${foldDashAttr} stroke-linecap="round">${foldLineParts.join('')}</g>`
         : '';
 
     const card = document.createElement('div');
@@ -103,10 +143,8 @@ export function renderPreview2D(
       <svg viewBox="0 0 ${fmt(pw)} ${fmt(ph)}" width="${cardW}" height="${cardH}" class="page-svg">
         <rect x="0" y="0" width="${fmt(pw)}" height="${fmt(ph)}" fill="#ffffff" />
         ${marginRect}
-        <path d="${cutPathParts.join(' ')}" fill="${fillColor}" fill-rule="evenodd" stroke="${cutStroke}" stroke-width="${fmt(strokeW)}" stroke-linejoin="round" />
-        <g stroke="${foldStroke}" stroke-width="${fmt(strokeW)}" stroke-dasharray="3 2.5" stroke-linecap="round">
-          ${foldLineParts.join('')}
-        </g>
+        <path d="${cutPathParts.join(' ')}" fill="none" stroke="${cutStroke}" stroke-width="${fmt(strokeW)}" stroke-linejoin="round" />
+        ${foldGroupSvg}
       </svg>
     `;
 

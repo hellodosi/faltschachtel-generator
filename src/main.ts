@@ -72,6 +72,9 @@ const windowHeightInput = document.getElementById('windowHeight') as HTMLInputEl
 const windowOffsetYInput = document.getElementById('windowOffsetY') as HTMLInputElement;
 const modeHint = document.getElementById('mode-hint') as HTMLElement;
 const sectionPDF = document.getElementById('section-pdf') as HTMLElement;
+const sectionPlotter = document.getElementById('section-plotter') as HTMLElement;
+const plotterPerfFields = document.getElementById('plotter-perf-fields') as HTMLElement;
+const plotterFoldHint = document.getElementById('plotter-fold-hint') as HTMLElement;
 const section3D = document.getElementById('section-3d') as HTMLElement;
 const pdfLineColorInput = document.getElementById('pdfLineColor') as HTMLInputElement;
 const pdfSwatchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.pdf-swatch'));
@@ -318,6 +321,10 @@ function readFormParams(): BoxParams {
 
     pdfLineWidth: num('pdfLineWidth', 0.15),
     pdfLineColor: String(fd.get('pdfLineColor') || '#9ca3af'),
+
+    plotterFoldMode: (fd.get('plotterFoldMode') as BoxParams['plotterFoldMode']) || 'perforate',
+    plotterDashLength: num('plotterDashLength', 3),
+    plotterGapLength: num('plotterGapLength', 2),
   };
 }
 
@@ -376,7 +383,17 @@ function updateUIState(): void {
   windowFields.classList.toggle('hidden', !p.windowEnabled);
   customPageFields.classList.toggle('hidden', p.pagePreset !== 'Benutzerdefiniert');
   sectionPDF.classList.toggle('hidden', !isPaper);
+  sectionPlotter.classList.toggle('hidden', !isPlotter);
+  plotterPerfFields.classList.toggle('hidden', p.plotterFoldMode !== 'perforate');
   section3D.classList.toggle('hidden', !is3D);
+
+  // Plotter-Falz-Hinweis
+  plotterFoldHint.textContent =
+    p.plotterFoldMode === 'perforate'
+      ? tr.plotterHintPerforate
+      : p.plotterFoldMode === 'score'
+        ? tr.plotterHintScore
+        : tr.plotterHintNone;
 
   // Modus-Hinweis
   modeHint.textContent = is3D ? tr.hint3D : isPlotter ? tr.hintPlotter : tr.hintPaper;
@@ -498,6 +515,9 @@ function render2DView(): void {
     target: currentParams.outputTarget,
     pdfLineWidth: currentParams.pdfLineWidth,
     pdfLineColor: currentParams.pdfLineColor,
+    plotterFoldMode: currentParams.plotterFoldMode,
+    plotterDashLength: currentParams.plotterDashLength,
+    plotterGapLength: currentParams.plotterGapLength,
     zoom: zoom2D,
     t: t(),
   });
@@ -700,7 +720,19 @@ btnSVG.addEventListener('click', async () => {
   if (currentSheets.length === 0) return;
   btnSVG.disabled = true;
   try {
-    await exportSVG(currentSheets, currentCfg, currentPage, true);
+    const svgOpts =
+      currentParams.outputTarget === 'plotter'
+        ? {
+            foldMode: currentParams.plotterFoldMode,
+            dashLength: currentParams.plotterDashLength,
+            gapLength: currentParams.plotterGapLength,
+          }
+        : {
+            foldMode: 'perforate' as const,
+            dashLength: 3.5,
+            gapLength: 2.5,
+          };
+    await exportSVG(currentSheets, currentCfg, currentPage, svgOpts);
   } finally {
     btnSVG.disabled = false;
   }
