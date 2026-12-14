@@ -316,29 +316,31 @@ export class Preview3DViewer {
     backThumb.position.set(-L / 2, B / 2, 0);
     boxRoot.add(backThumb);
 
-    // 4. Linke Seitenwand (x = -L/2)
+    // 4. Linke Seitenwand (x = -L/2 .. -L/2 + t, y = -B/2 .. +B/2, z = 0 .. H)
+    // Reihenfolge ZXY: zuerst X=+90° (x,-z,y), dann Z=+90° (z,x,y) -> B auf +Y, H auf +Z, t auf +X
     const leftWall = this.makePartGroup(meshes.sideWall);
-    leftWall.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ');
+    leftWall.rotation.set(Math.PI / 2, 0, Math.PI / 2, 'ZXY');
     leftWall.position.set(-L / 2, -B / 2, 0);
     boxRoot.add(leftWall);
 
-    // 5. Rechte Seitenwand (x = +L/2)
+    // 5. Rechte Seitenwand (x = +L/2 - t .. +L/2, y = -B/2 .. +B/2, z = 0 .. H)
     const rightWall = this.makePartGroup(meshes.sideWall);
-    rightWall.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ');
+    rightWall.rotation.set(Math.PI / 2, 0, Math.PI / 2, 'ZXY');
     rightWall.position.set(L / 2 - t, -B / 2, 0);
     boxRoot.add(rightWall);
 
-    // 6. Obere Staublaschen (leicht nach innen geklappt unter dem Deckel)
+    // 6. Obere Staublaschen (nach INNEN geklappt unter dem Deckel)
+    // Lokal dustFlap: x in [0..B], y in [0..dh], z in [0..t]
+    // Links: Z=-90° -> (y, -x, z) => dh zeigt nach +X (innen!), y in [0..-B]
     const dustLeft = this.makePartGroup(meshes.dustFlap);
-    dustLeft.rotation.z = Math.PI / 2;
-    dustLeft.rotation.y = 0.08;
-    dustLeft.position.set(-L / 2 + t, -B / 2, H - t * 1.6);
+    dustLeft.rotation.z = -Math.PI / 2;
+    dustLeft.position.set(-L / 2 + t, B / 2, H - t * 2);
     boxRoot.add(dustLeft);
 
+    // Rechts: Z=+90° -> (-y, x, z) => dh zeigt nach -X (innen!), y in [0..+B]
     const dustRight = this.makePartGroup(meshes.dustFlap);
     dustRight.rotation.z = Math.PI / 2;
-    dustRight.rotation.y = Math.PI - 0.08;
-    dustRight.position.set(L / 2 - t, -B / 2, H - t * 0.6);
+    dustRight.position.set(L / 2 - t, -B / 2, H - t * 2);
     boxRoot.add(dustRight);
 
     // 7. Deckel + Einstecklasche am Gelenk (Oberkante der Vorderseite: y = -B/2, z = H)
