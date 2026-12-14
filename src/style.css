@@ -410,7 +410,8 @@ select {
   margin-right: 2px;
 }
 
-.swatch {
+.swatch,
+.pdf-swatch {
   width: 18px;
   height: 18px;
   border-radius: 50%;
@@ -420,16 +421,19 @@ select {
   transition: transform 0.12s ease, border-color 0.12s ease;
 }
 
-.swatch:hover {
+.swatch:hover,
+.pdf-swatch:hover {
   transform: scale(1.12);
 }
 
-.swatch.active {
+.swatch.active,
+.pdf-swatch.active {
   border-color: var(--accent);
   transform: scale(1.15);
 }
 
-#input-3d-color {
+#input-3d-color,
+#pdfLineColor {
   width: 22px;
   height: 22px;
   border: 1px solid var(--border);

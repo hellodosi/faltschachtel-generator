@@ -3,17 +3,45 @@ import { BuiltTile2D } from '../core/manifoldEngine';
 import { BoxConfigMM, PageInfo } from '../core/types';
 import { buildFileSlug } from './download';
 
+export interface PDFExportOptions {
+  lineWidth: number; // mm (Standard 0.15)
+  lineColor: string; // Hex (Standard #9ca3af)
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16),
+      parseInt(clean[1] + clean[1], 16),
+      parseInt(clean[2] + clean[2], 16),
+    ];
+  }
+  if (clean.length === 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+  return [156, 163, 175]; // Fallback Hellgrau (#9ca3af)
+}
+
 /**
  * Erzeugt eine mehrseitige 1:1-PDF in Millimetern für Papier-/Kartondruck.
- * Koordinatensystem PDF: Ursprung oben links (+Y nach unten).
- * Unsere lokalen Tile-Koordinaten: Ursprung unten links (+Y nach oben) -> Y spiegeln!
+ * Linien sind standardmäßig sehr dünn (0,15 mm) und hellgrau (#9ca3af),
+ * damit sie nach dem Ausschneiden und Falten möglichst unauffällig sind.
  */
 export function exportPDF(
   builtTiles: BuiltTile2D[],
   cfg: BoxConfigMM,
-  page: PageInfo
+  page: PageInfo,
+  options: PDFExportOptions = { lineWidth: 0.15, lineColor: '#9ca3af' }
 ): void {
   if (builtTiles.length === 0) return;
+
+  const lw = Math.max(0.05, Math.min(2.0, options.lineWidth || 0.15));
+  const [r, g, b] = hexToRgb(options.lineColor || '#9ca3af');
 
   const first = builtTiles[0];
   const getPageDims = (bt: BuiltTile2D): [number, number] => {
@@ -40,9 +68,9 @@ export function exportPDF(
     const toPdfX = (x: number) => offX + x;
     const toPdfY = (y: number) => ph - (offY + y);
 
-    // 1. Schnittkonturen (durchgezogen, dunkel-magenta)
-    doc.setDrawColor(196, 24, 91);
-    doc.setLineWidth(0.3);
+    // 1. Schnittkonturen (durchgezogen, dünn & dezent)
+    doc.setDrawColor(r, g, b);
+    doc.setLineWidth(lw);
     doc.setLineDashPattern([], 0);
 
     for (const poly of bt.contours) {
@@ -57,20 +85,20 @@ export function exportPDF(
       doc.lines(lines, toPdfX(poly[0][0]), toPdfY(poly[0][1]), [1, 1], 'S', true);
     }
 
-    // 2. Falzlinien (gestrichelt, blau)
-    doc.setDrawColor(29, 111, 214);
-    doc.setLineWidth(0.28);
-    doc.setLineDashPattern([3.5, 2.5], 0);
+    // 2. Falzlinien (gestrichelt, gleiche dezente Farbe & dünne Linie)
+    doc.setDrawColor(r, g, b);
+    doc.setLineWidth(lw);
+    doc.setLineDashPattern([3.0, 2.5], 0);
 
-    for (const [a, b] of bt.foldLines) {
-      doc.line(toPdfX(a[0]), toPdfY(a[1]), toPdfX(b[0]), toPdfY(b[1]));
+    for (const [a, bPt] of bt.foldLines) {
+      doc.line(toPdfX(a[0]), toPdfY(a[1]), toPdfX(bPt[0]), toPdfY(bPt[1]));
     }
 
     // 3. Dezente Fußzeile & 50 mm Kontroll-Maßstab
     doc.setLineDashPattern([], 0);
-    doc.setDrawColor(130, 130, 130);
-    doc.setTextColor(110, 110, 110);
-    doc.setLineWidth(0.2);
+    doc.setDrawColor(150, 150, 150);
+    doc.setTextColor(135, 135, 135);
+    doc.setLineWidth(0.15);
     doc.setFontSize(7.5);
 
     const footerY = ph - Math.max(3.5, Math.min(page.margin * 0.6, 5));

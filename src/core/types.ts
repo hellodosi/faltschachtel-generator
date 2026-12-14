@@ -225,6 +225,10 @@ export interface BoxParams {
   pageMargin: number;
   autoRotate: boolean;
   seamGlueWidth: number; // 0 = wie glueWidth
+
+  // PDF-Druckoptionen
+  pdfLineWidth: number; // mm
+  pdfLineColor: string; // Hex, z.B. #9ca3af
 }
 
 /** Alle Maße normalisiert in Millimetern */
@@ -328,6 +332,9 @@ export const DEFAULT_PARAMS: BoxParams = {
   pageMargin: 5,
   autoRotate: true,
   seamGlueWidth: 0,
+
+  pdfLineWidth: 0.15,
+  pdfLineColor: '#9ca3af',
 };
 
 export function unitToMM(unit: Unit): number {

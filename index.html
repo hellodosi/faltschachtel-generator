@@ -170,6 +170,31 @@
             </div>
           </section>
 
+          <!-- PDF-Druckoptionen -->
+          <section class="section" id="section-pdf">
+            <h2 class="section-title">PDF-Linien (Druck)</h2>
+            <div class="row">
+              <label for="pdfLineWidth">Liniendicke</label>
+              <div class="input-unit">
+                <input id="pdfLineWidth" name="pdfLineWidth" type="number" step="0.05" min="0.05" max="1.0" value="0.15" />
+                <span>mm</span>
+              </div>
+            </div>
+            <div class="row">
+              <label for="pdfLineColor">Linienfarbe</label>
+              <div class="color-picker-group">
+                <button type="button" class="pdf-swatch active" data-pdf-color="#9ca3af" style="background:#9ca3af" title="Hellgrau (unauffällig)"></button>
+                <button type="button" class="pdf-swatch" data-pdf-color="#64748b" style="background:#64748b" title="Mittelgrau"></button>
+                <button type="button" class="pdf-swatch" data-pdf-color="#111827" style="background:#111827" title="Schwarz"></button>
+                <button type="button" class="pdf-swatch" data-pdf-color="#c4185b" style="background:#c4185b" title="Magenta"></button>
+                <input type="color" id="pdfLineColor" name="pdfLineColor" value="#9ca3af" title="Eigene PDF-Linienfarbe" />
+              </div>
+            </div>
+            <p class="hint">
+              Gilt für den PDF-Export (dünn &amp; hellgrau = nach dem Ausschneiden kaum sichtbar).
+            </p>
+          </section>
+
           <!-- 3D-Druck Einstellungen -->
           <section class="section hidden" id="section-3d">
             <h2 class="section-title">3D-Druck &amp; Falzkanten</h2>

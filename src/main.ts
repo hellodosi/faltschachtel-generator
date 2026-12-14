@@ -59,7 +59,10 @@ const windowWidthInput = document.getElementById('windowWidth') as HTMLInputElem
 const windowHeightInput = document.getElementById('windowHeight') as HTMLInputElement;
 const windowOffsetYInput = document.getElementById('windowOffsetY') as HTMLInputElement;
 const modeHint = document.getElementById('mode-hint') as HTMLElement;
+const sectionPDF = document.getElementById('section-pdf') as HTMLElement;
 const section3D = document.getElementById('section-3d') as HTMLElement;
+const pdfLineColorInput = document.getElementById('pdfLineColor') as HTMLInputElement;
+const pdfSwatchButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.pdf-swatch'));
 const statusSummary = document.getElementById('status-summary') as HTMLElement;
 const loadingOverlay = document.getElementById('loading-overlay') as HTMLElement;
 const view2DEl = document.getElementById('view-2d') as HTMLElement;
@@ -215,6 +218,9 @@ function readFormParams(): BoxParams {
     pageMargin: num('pageMargin', 5),
     autoRotate: checked('autoRotate'),
     seamGlueWidth: num('seamGlueWidth', 0),
+
+    pdfLineWidth: num('pdfLineWidth', 0.15),
+    pdfLineColor: String(fd.get('pdfLineColor') || '#9ca3af'),
   };
 }
 
@@ -273,6 +279,7 @@ function updateUIState(prevTarget: OutputTarget): void {
   // Sichtbarkeit Untergruppen
   windowFields.classList.toggle('hidden', !p.windowEnabled);
   customPageFields.classList.toggle('hidden', p.pagePreset !== 'Benutzerdefiniert');
+  sectionPDF.classList.toggle('hidden', p.outputTarget !== 'paper');
   section3D.classList.toggle('hidden', p.outputTarget !== '3d');
 
   // Hinweis zum Ausgabemodus
@@ -458,6 +465,25 @@ colorInput3D.addEventListener('input', () => {
   set3DColor(colorInput3D.value);
 });
 
+// PDF-Linienfarbe Swatches
+function setPdfColor(hex: string): void {
+  pdfLineColorInput.value = hex;
+  currentParams.pdfLineColor = hex;
+  pdfSwatchButtons.forEach((b) =>
+    b.classList.toggle('active', b.dataset.pdfColor?.toLowerCase() === hex.toLowerCase())
+  );
+}
+
+pdfSwatchButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.pdfColor) setPdfColor(btn.dataset.pdfColor);
+  });
+});
+
+pdfLineColorInput.addEventListener('input', () => {
+  setPdfColor(pdfLineColorInput.value);
+});
+
 // Debounced Neuberechnung bei Eingaben
 let debounceTimer = 0;
 form.addEventListener('input', () => {
@@ -483,7 +509,10 @@ btnResetCam.addEventListener('click', () => {
 // Exporte
 btnPDF.addEventListener('click', () => {
   if (currentBuilt2D.length === 0) return;
-  exportPDF(currentBuilt2D, currentCfg, currentPage);
+  exportPDF(currentBuilt2D, currentCfg, currentPage, {
+    lineWidth: currentParams.pdfLineWidth,
+    lineColor: currentParams.pdfLineColor,
+  });
 });
 
 btnSVG.addEventListener('click', async () => {
