@@ -360,24 +360,17 @@ export function panelInternalFolds(id: PanelId, cfg: BoxConfigMM): Segment2D[] {
       if (glue > 0.2) res.push([[0, 0], [0, H]]);
       return res;
     }
-    if (id === PANEL_FRONT) {
-      const res: Segment2D[] = [
-        [[B, H], [B + L, H]],
-        [[B, 0], [B + L, 0]],
-      ];
-      if (tuck > 0.2) {
-        res.push([[B + clr, H + B], [B + L - clr, H + B]]);
-        if (bottomStyle === 'tuck') {
-          res.push([[B + clr, -B], [B + L - clr, -B]]);
-        }
-      }
-      return res;
-    }
     if (id === PANEL_RIGHT) {
       return [
         [[B + L + clr, H], [2 * B + L - clr, H]],
         [[B + L + clr, 0], [2 * B + L - clr, 0]],
       ];
+    }
+    if (id === PANEL_LID && tuck > 0.2) {
+      return [[[B + clr, H + B], [B + L - clr, H + B]]];
+    }
+    if (id === PANEL_BOTTOM && bottomStyle === 'tuck' && tuck > 0.2) {
+      return [[[B + clr, -B], [B + L - clr, -B]]];
     }
     return [];
   }
@@ -413,6 +406,8 @@ export function jointFoldLine(a: PanelId, b: PanelId, cfg: BoxConfigMM): Segment
     if (has(PANEL_LEFT, PANEL_FRONT)) return [[B, 0], [B, H]];
     if (has(PANEL_FRONT, PANEL_RIGHT)) return [[B + L, 0], [B + L, H]];
     if (has(PANEL_RIGHT, PANEL_BACK)) return [[2 * B + L, 0], [2 * B + L, H]];
+    if (has(PANEL_FRONT, PANEL_LID)) return [[B, H], [B + L, H]];
+    if (has(PANEL_FRONT, PANEL_BOTTOM)) return [[B, 0], [B + L, 0]];
     return null;
   }
 
@@ -431,18 +426,20 @@ export function panelBBox(id: PanelId, cfg: BoxConfigMM): BBox {
 
   if (boxStyle === 'wrap') {
     const sideBot = bottomStyle === 'tuck' ? dh : bh;
-    const frontBot = B + (bottomStyle === 'tuck' ? tuck : 0);
+    const botTuck = bottomStyle === 'tuck' ? tuck : 0;
     switch (id) {
       case PANEL_LEFT:
         return [-glue, -sideBot, B, H + dh];
       case PANEL_FRONT:
-        return [B, -frontBot, B + L, H + B + tuck];
+        return [B, 0, B + L, H];
       case PANEL_RIGHT:
         return [B + L, -sideBot, 2 * B + L, H + dh];
       case PANEL_BACK:
         return [2 * B + L, 0, 2 * B + 2 * L, H];
-      default:
-        return [0, 0, 0, 0];
+      case PANEL_LID:
+        return [B, H, B + L, H + B + tuck];
+      case PANEL_BOTTOM:
+        return [B, -B - botTuck, B + L, 0];
     }
   }
 

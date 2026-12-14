@@ -125,54 +125,94 @@ function packWrapChain(
   uh: number,
   allowRot: boolean
 ): SemanticGroup[] {
-  const chain: PanelId[] = [PANEL_LEFT, PANEL_FRONT, PANEL_RIGHT, PANEL_BACK];
-  const allBB = groupBBox({ panels: chain, tabs: [] }, cfg);
+  const { L, B, H } = cfg;
+  const allPanels: PanelId[] = [
+    PANEL_LEFT,
+    PANEL_FRONT,
+    PANEL_LID,
+    PANEL_BOTTOM,
+    PANEL_RIGHT,
+    PANEL_BACK,
+  ];
+  const allBB = groupBBox({ panels: allPanels, tabs: [] }, cfg);
   if (fitsOnPage(bboxW(allBB), bboxH(allBB), uw, uh, allowRot) > 0) {
-    return [{ panels: chain, tabs: [] }];
+    return [{ panels: allPanels, tabs: [] }];
   }
 
-  // Greedy in zusammenhängende Spalten-Gruppen aufteilen
-  const groupsPanels: PanelId[][] = [];
-  let cur: PanelId[] = [chain[0]];
+  // Prüfen, ob FRONT + LID + BOTTOM zusammen in eine Seite passen; sonst LID/BOTTOM an Falzkanten abtrennen.
+  // Trenn-Klebelasche sitzt jeweils an FRONT (nach +Y bzw. -Y), Empfangs-Nut auf LID bzw. BOTTOM -> Fensterwand bleibt nut-frei!
+  const extraGroups: SemanticGroup[] = [];
+  const frontTabs: SeamTab[] = [];
+  let frontPanels: PanelId[] = [PANEL_FRONT, PANEL_LID, PANEL_BOTTOM];
 
-  for (let i = 1; i < chain.length; i++) {
-    const nextP = chain[i];
-    const cand = [...cur, nextP];
-    // Vorläufige Trennlaschen für Bounding-Box-Test bestimmen
-    const testTabs: SeamTab[] = [];
-    const firstIdx = chain.indexOf(cand[0]);
-    const lastIdx = chain.indexOf(cand[cand.length - 1]);
+  const flbBB = groupBBox({ panels: frontPanels, tabs: [] }, cfg);
+  if (fitsOnPage(bboxW(flbBB), bboxH(flbBB), uw, uh, allowRot) === 0) {
+    // Erst BOTTOM abtrennen
+    extraGroups.push({ panels: [PANEL_BOTTOM], tabs: [] });
+    frontTabs.push({ p1: [B, 0], p2: [B + L, 0], dir: 1 }); // nach -Y (in BOTTOM hinein)
+    frontPanels = [PANEL_FRONT, PANEL_LID];
+
+    const flBB = groupBBox({ panels: frontPanels, tabs: frontTabs }, cfg);
+    if (fitsOnPage(bboxW(flBB), bboxH(flBB), uw, uh, allowRot) === 0) {
+      // Auch LID abtrennen
+      extraGroups.push({ panels: [PANEL_LID], tabs: [] });
+      frontTabs.push({ p1: [B, H], p2: [B + L, H], dir: -1 }); // nach +Y (in LID hinein)
+      frontPanels = [PANEL_FRONT];
+    }
+  }
+
+  // Horizontale 4-Spalten-Kette: [LEFT], frontBlock, [RIGHT], [BACK]
+  const colBlocks: Array<{ key: PanelId; panels: PanelId[]; baseTabs: SeamTab[] }> = [
+    { key: PANEL_LEFT, panels: [PANEL_LEFT], baseTabs: [] },
+    { key: PANEL_FRONT, panels: frontPanels, baseTabs: frontTabs },
+    { key: PANEL_RIGHT, panels: [PANEL_RIGHT], baseTabs: [] },
+    { key: PANEL_BACK, panels: [PANEL_BACK], baseTabs: [] },
+  ];
+
+  const groupedBlocks: Array<typeof colBlocks> = [];
+  let cur: typeof colBlocks = [colBlocks[0]];
+
+  for (let i = 1; i < colBlocks.length; i++) {
+    const cand = [...cur, colBlocks[i]];
+    const firstIdx = colBlocks.indexOf(cand[0]);
+    const lastIdx = colBlocks.indexOf(cand[cand.length - 1]);
+    const candPanels = cand.flatMap((b) => b.panels);
+    const candTabs = cand.flatMap((b) => b.baseTabs);
     if (firstIdx > 0) {
-      const s = wrapSeamTab(chain[firstIdx - 1], chain[firstIdx], cfg);
-      if (s.owner === 'next') testTabs.push(s.tab);
+      const s = wrapSeamTab(colBlocks[firstIdx - 1].key, colBlocks[firstIdx].key, cfg);
+      if (s.owner === 'next') candTabs.push(s.tab);
     }
-    if (lastIdx < chain.length - 1) {
-      const s = wrapSeamTab(chain[lastIdx], chain[lastIdx + 1], cfg);
-      if (s.owner === 'prev') testTabs.push(s.tab);
+    if (lastIdx < colBlocks.length - 1) {
+      const s = wrapSeamTab(colBlocks[lastIdx].key, colBlocks[lastIdx + 1].key, cfg);
+      if (s.owner === 'prev') candTabs.push(s.tab);
     }
-    const bb = groupBBox({ panels: cand, tabs: testTabs }, cfg);
+    const bb = groupBBox({ panels: candPanels, tabs: candTabs }, cfg);
     if (fitsOnPage(bboxW(bb), bboxH(bb), uw, uh, allowRot) > 0) {
       cur = cand;
     } else {
-      groupsPanels.push(cur);
-      cur = [nextP];
+      groupedBlocks.push(cur);
+      cur = [colBlocks[i]];
     }
   }
-  groupsPanels.push(cur);
+  groupedBlocks.push(cur);
 
-  // Für jede Trennstelle zwischen Gruppe g und g+1 die Trenn-Klebelasche am richtigen Owner anfügen
-  const result: SemanticGroup[] = groupsPanels.map((panels) => ({ panels, tabs: [] }));
+  const result: SemanticGroup[] = groupedBlocks.map((blocks) => ({
+    panels: blocks.flatMap((b) => b.panels),
+    tabs: blocks.flatMap((b) => b.baseTabs),
+  }));
+
   for (let g = 0; g < result.length - 1; g++) {
-    const prevP = result[g].panels[result[g].panels.length - 1];
-    const nextP = result[g + 1].panels[0];
-    const seam = wrapSeamTab(prevP, nextP, cfg);
+    const prevKey = groupedBlocks[g][groupedBlocks[g].length - 1].key;
+    const nextKey = groupedBlocks[g + 1][0].key;
+    const seam = wrapSeamTab(prevKey, nextKey, cfg);
     if (seam.owner === 'prev') {
       result[g].tabs.push(seam.tab);
     } else {
       result[g + 1].tabs.push(seam.tab);
     }
   }
-  return result;
+
+  return [...result, ...extraGroups];
 }
 
 export function computeSemanticGroups(
@@ -233,6 +273,8 @@ export function groupFoldLines(group: SemanticGroup, cfg: BoxConfigMM): Segment2
           [PANEL_LEFT, PANEL_FRONT],
           [PANEL_FRONT, PANEL_RIGHT],
           [PANEL_RIGHT, PANEL_BACK],
+          [PANEL_FRONT, PANEL_LID],
+          [PANEL_FRONT, PANEL_BOTTOM],
         ]
       : [
           [PANEL_LEFT, PANEL_FRONT],
@@ -263,6 +305,10 @@ export function groupReceivingPockets(group: SemanticGroup, cfg: BoxConfigMM): S
       { owner: PANEL_FRONT, target: PANEL_RIGHT, tab: { p1: [B + L, 0], p2: [B + L, H], dir: 1 } },
       // PANEL_BACK hat Lasche links -> Nut rechts an PANEL_RIGHT
       { owner: PANEL_BACK, target: PANEL_RIGHT, tab: { p1: [2 * B + L, 0], p2: [2 * B + L, H], dir: -1 } },
+      // PANEL_FRONT hat Lasche oben -> Nut unten an PANEL_LID
+      { owner: PANEL_FRONT, target: PANEL_LID, tab: { p1: [B, H], p2: [B + L, H], dir: -1 } },
+      // PANEL_FRONT hat Lasche unten -> Nut oben an PANEL_BOTTOM
+      { owner: PANEL_FRONT, target: PANEL_BOTTOM, tab: { p1: [B, 0], p2: [B + L, 0], dir: 1 } },
     ];
     return relations
       .filter((r) => group.panels.includes(r.target) && !group.panels.includes(r.owner))
@@ -325,17 +371,18 @@ export function computeAllTiles(
 
       const useRot = allowRot && nx90 * ny90 < nx0 * ny0;
       const rot: 0 | 90 = useRot ? 90 : 0;
-      const sx = useRot ? stepX90 : stepX0;
-      const sy = useRot ? stepY90 : stepY0;
       const nx = useRot ? nx90 : nx0;
       const ny = useRot ? ny90 : ny0;
+      // Gleichmäßig teilen statt winziger Reststreifen am Rand!
+      const sx = gw / nx;
+      const sy = gh / ny;
 
       for (let iy = 0; iy < ny; iy++) {
         for (let ix = 0; ix < nx; ix++) {
           const cx0 = bb[0] + ix * sx;
           const cy0 = bb[1] + iy * sy;
-          const cx1 = Math.min(bb[2], cx0 + sx);
-          const cy1 = Math.min(bb[3], cy0 + sy);
+          const cx1 = ix === nx - 1 ? bb[2] : cx0 + sx;
+          const cy1 = iy === ny - 1 ? bb[3] : cy0 + sy;
           const gridRight = ix < nx - 1;
           const gridTop = iy < ny - 1;
           const effBB: BBox = [

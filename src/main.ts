@@ -547,7 +547,10 @@ function recompute(): void {
     currentPage.usableH,
     currentParams.autoRotate
   );
-  currentBuilt2D = currentTiles.map((tItem) => buildTile2D(wasm!, tItem, currentCfg));
+  currentBuilt2D = currentTiles
+    .map((tItem) => buildTile2D(wasm!, tItem, currentCfg))
+    .filter((bt) => bt.contours.length > 0);
+  currentTiles = currentBuilt2D.map((bt) => bt.tile);
   currentSheets = packTilesOntoSheets(
     wasm!,
     currentBuilt2D,

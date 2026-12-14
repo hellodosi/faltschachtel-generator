@@ -107,28 +107,35 @@ function buildPanelCrossSection(
     }
 
     if (id === PANEL_FRONT) {
-      const parts: CrossSection[] = [
-        csFromPoly(m, rectPolygon(B, 0, L, H)),     // Vorderseite
-        csFromPoly(m, rectPolygon(B, H, L, B)),     // Deckel oben
-        csFromPoly(m, rectPolygon(B, -B, L, B)),    // Boden unten
-      ];
-      if (tuck > 0.2) {
-        parts.push(csFromPoly(m, tuckFlapPolygon(B, L, H + B, tuck, cornerR, clr, 1)));
-        if (bottomStyle === 'tuck') {
-          parts.push(csFromPoly(m, tuckFlapPolygon(B, L, -B, tuck, cornerR, clr, -1)));
-        }
-      }
-      let merged = m.CrossSection.union(parts);
-      parts.forEach((p) => p.delete());
-
+      let cs = csFromPoly(m, rectPolygon(B, 0, L, H));
       const winPoly = windowCutoutPolygon(cfg);
       if (winPoly) {
         const hole = csFromPoly(m, winPoly);
-        const next = merged.subtract(hole);
-        merged.delete();
+        const next = cs.subtract(hole);
+        cs.delete();
         hole.delete();
-        merged = next;
+        cs = next;
       }
+      return cs;
+    }
+
+    if (id === PANEL_LID) {
+      const parts: CrossSection[] = [csFromPoly(m, rectPolygon(B, H, L, B))];
+      if (tuck > 0.2) {
+        parts.push(csFromPoly(m, tuckFlapPolygon(B, L, H + B, tuck, cornerR, clr, 1)));
+      }
+      const merged = m.CrossSection.union(parts);
+      parts.forEach((p) => p.delete());
+      return merged;
+    }
+
+    if (id === PANEL_BOTTOM) {
+      const parts: CrossSection[] = [csFromPoly(m, rectPolygon(B, -B, L, B))];
+      if (bottomStyle === 'tuck' && tuck > 0.2) {
+        parts.push(csFromPoly(m, tuckFlapPolygon(B, L, -B, tuck, cornerR, clr, -1)));
+      }
+      const merged = m.CrossSection.union(parts);
+      parts.forEach((p) => p.delete());
       return merged;
     }
 
@@ -593,7 +600,7 @@ export function buildTile3DMesh(
             tabT + eps
           );
         }
-        // Falls geklebter Boden: Boden-Klebelaschen an PANEL_LEFT/RIGHT -> Nuten im Boden von PANEL_FRONT
+        // Falls geklebter Boden: Boden-Klebelaschen an PANEL_LEFT/RIGHT -> Nuten im Boden (PANEL_BOTTOM)
         if (bottomStyle === 'glued') {
           if (panels.includes(PANEL_LEFT)) {
             addOffsetExtrude(wrapBottomGlueFlapPolygon(cfg, 0), 0.02, tabT, actualT - tabT + eps);
@@ -601,7 +608,7 @@ export function buildTile3DMesh(
           if (panels.includes(PANEL_RIGHT)) {
             addOffsetExtrude(wrapBottomGlueFlapPolygon(cfg, B + L), 0.02, tabT, actualT - tabT + eps);
           }
-          if (panels.includes(PANEL_FRONT)) {
+          if (panels.includes(PANEL_BOTTOM)) {
             addOffsetExtrude(wrapBottomPocketPolygon(cfg, -1), clr, actualT - tabT, tabT + eps);
             addOffsetExtrude(wrapBottomPocketPolygon(cfg, 1), clr, actualT - tabT, tabT + eps);
           }
