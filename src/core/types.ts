@@ -7,16 +7,189 @@ export type FoldProfile3D = 'v_nut' | 'flach_nut';
 export type JoineryMode3D = 'alle' | 'nur_trennlaschen' | 'aus';
 
 export type PagePreset =
+  // Papier & Plotter
+  | 'A5'
   | 'A4'
   | 'A3'
-  | 'A5'
+  // Plotter-spezifisch
+  | 'Cricut_Joy'
+  | 'Cricut_Joy_Xtra'
+  | 'Cricut_12x12'
+  | 'Cricut_12x24'
+  | 'Silhouette_Portrait'
+  | 'Silhouette_Cameo_12x12'
+  | 'Silhouette_Cameo_12x24'
+  | 'Brother_ScanNCut_12x12'
+  | 'Brother_ScanNCut_12x24'
+  | 'xTool_M1'
+  // 3D-Drucker / Druckbetten
   | 'Druckbett_180x180'
   | 'Druckbett_220x220'
   | 'Druckbett_250x210'
   | 'Druckbett_256x256'
   | 'Druckbett_300x300'
+  | 'Druckbett_350x350'
+  // Allgemein
   | 'Benutzerdefiniert'
   | 'Unbegrenzt';
+
+export interface PresetDef {
+  label: string;
+  w: number;
+  h: number;
+  targets: OutputTarget[];
+  group?: string;
+}
+
+export const PAGE_PRESETS: Record<PagePreset, PresetDef> = {
+  // Papierformate (für Papierdruck & Plotter)
+  A5: { label: 'A5 (148 × 210 mm)', w: 148, h: 210, targets: ['paper', 'plotter'], group: 'Papierformate' },
+  A4: { label: 'A4 (210 × 297 mm)', w: 210, h: 297, targets: ['paper', 'plotter'], group: 'Papierformate' },
+  A3: { label: 'A3 (297 × 420 mm)', w: 297, h: 420, targets: ['paper', 'plotter'], group: 'Papierformate' },
+
+  // Plotter-Matten & Schneideflächen
+  Cricut_Joy: {
+    label: 'Cricut Joy — 4,5"×12" (114 × 305 mm)',
+    w: 114,
+    h: 305,
+    targets: ['plotter'],
+    group: 'Cricut',
+  },
+  Cricut_Joy_Xtra: {
+    label: 'Cricut Joy Xtra — 8,5"×12" (216 × 305 mm)',
+    w: 216,
+    h: 305,
+    targets: ['plotter'],
+    group: 'Cricut',
+  },
+  Cricut_12x12: {
+    label: 'Cricut Explore / Maker — 12"×12" (292 × 292 mm)',
+    w: 292,
+    h: 292,
+    targets: ['plotter'],
+    group: 'Cricut',
+  },
+  Cricut_12x24: {
+    label: 'Cricut Explore / Maker — 12"×24" (292 × 597 mm)',
+    w: 292,
+    h: 597,
+    targets: ['plotter'],
+    group: 'Cricut',
+  },
+  Silhouette_Portrait: {
+    label: 'Silhouette Portrait — 8"×12" (203 × 305 mm)',
+    w: 203,
+    h: 305,
+    targets: ['plotter'],
+    group: 'Silhouette',
+  },
+  Silhouette_Cameo_12x12: {
+    label: 'Silhouette Cameo — 12"×12" (305 × 305 mm)',
+    w: 305,
+    h: 305,
+    targets: ['plotter'],
+    group: 'Silhouette',
+  },
+  Silhouette_Cameo_12x24: {
+    label: 'Silhouette Cameo — 12"×24" (305 × 610 mm)',
+    w: 305,
+    h: 610,
+    targets: ['plotter'],
+    group: 'Silhouette',
+  },
+  Brother_ScanNCut_12x12: {
+    label: 'Brother ScanNCut — 12"×12" (297 × 297 mm)',
+    w: 297,
+    h: 297,
+    targets: ['plotter'],
+    group: 'Brother & Laser',
+  },
+  Brother_ScanNCut_12x24: {
+    label: 'Brother ScanNCut — 12"×24" (297 × 603 mm)',
+    w: 297,
+    h: 603,
+    targets: ['plotter'],
+    group: 'Brother & Laser',
+  },
+  xTool_M1: {
+    label: 'xTool M1 / Laser (385 × 300 mm)',
+    w: 385,
+    h: 300,
+    targets: ['plotter'],
+    group: 'Brother & Laser',
+  },
+
+  // 3D-Drucker / Druckbetten
+  Druckbett_180x180: {
+    label: '180 × 180 mm (Bambu A1 mini / Prusa MINI+)',
+    w: 180,
+    h: 180,
+    targets: ['3d'],
+    group: '3D-Drucker',
+  },
+  Druckbett_220x220: {
+    label: '220 × 220 mm (Ender 3 / K1 / Anycubic Kobra)',
+    w: 220,
+    h: 220,
+    targets: ['3d'],
+    group: '3D-Drucker',
+  },
+  Druckbett_250x210: {
+    label: '250 × 210 mm (Prusa MK4 / MK4S / CORE One)',
+    w: 250,
+    h: 210,
+    targets: ['3d'],
+    group: '3D-Drucker',
+  },
+  Druckbett_256x256: {
+    label: '256 × 256 mm (Bambu Lab X1 / P1 / A1)',
+    w: 256,
+    h: 256,
+    targets: ['3d'],
+    group: '3D-Drucker',
+  },
+  Druckbett_300x300: {
+    label: '300 × 300 mm (Voron 300 / K1 Max / CR-10)',
+    w: 300,
+    h: 300,
+    targets: ['3d'],
+    group: '3D-Drucker',
+  },
+  Druckbett_350x350: {
+    label: '350 × 350 mm (Voron 350 / RatRig)',
+    w: 350,
+    h: 350,
+    targets: ['3d'],
+    group: '3D-Drucker',
+  },
+
+  // Immer verfügbar
+  Benutzerdefiniert: {
+    label: 'Benutzerdefiniert',
+    w: 210,
+    h: 297,
+    targets: ['paper', 'plotter', '3d'],
+    group: 'Sonstige',
+  },
+  Unbegrenzt: {
+    label: 'Unbegrenzt (1 Teil)',
+    w: 0,
+    h: 0,
+    targets: ['paper', 'plotter', '3d'],
+    group: 'Sonstige',
+  },
+};
+
+export function presetsForTarget(target: OutputTarget): PagePreset[] {
+  return (Object.keys(PAGE_PRESETS) as PagePreset[]).filter((k) =>
+    PAGE_PRESETS[k].targets.includes(target)
+  );
+}
+
+export function defaultPresetForTarget(target: OutputTarget): PagePreset {
+  if (target === '3d') return 'Druckbett_256x256';
+  return 'A4';
+}
 
 export interface BoxParams {
   unit: Unit;
@@ -124,34 +297,21 @@ export interface PageInfo {
   usableH: number;
 }
 
-export const PAGE_PRESETS: Record<PagePreset, { label: string; w: number; h: number }> = {
-  A4: { label: 'A4 (210 × 297 mm)', w: 210, h: 297 },
-  A3: { label: 'A3 (297 × 420 mm)', w: 297, h: 420 },
-  A5: { label: 'A5 (148 × 210 mm)', w: 148, h: 210 },
-  Druckbett_180x180: { label: 'Druckbett 180 × 180 mm (A1 mini / Prusa Mini)', w: 180, h: 180 },
-  Druckbett_220x220: { label: 'Druckbett 220 × 220 mm (Ender 3)', w: 220, h: 220 },
-  Druckbett_250x210: { label: 'Druckbett 250 × 210 mm (Prusa MK4)', w: 250, h: 210 },
-  Druckbett_256x256: { label: 'Druckbett 256 × 256 mm (Bambu X1/P1/A1)', w: 256, h: 256 },
-  Druckbett_300x300: { label: 'Druckbett 300 × 300 mm (Voron / CR-10)', w: 300, h: 300 },
-  Benutzerdefiniert: { label: 'Benutzerdefiniert', w: 210, h: 297 },
-  Unbegrenzt: { label: 'Unbegrenzt (1 Teil)', w: 0, h: 0 },
-};
-
 export const DEFAULT_PARAMS: BoxParams = {
   unit: 'mm',
   length: 50,
   width: 50,
   height: 60,
-  thumbDiameter: 15,
+  thumbDiameter: 20,
   tuckFlap: 15,
   glueWidth: 10,
-  glueAngle: 80,
-  materialThickness: 1.2,
+  glueAngle: 60,
+  materialThickness: 0.5,
   cornerRadius: 10,
 
   windowEnabled: false,
   windowWidth: 26,
-  windowHeight: 34,
+  windowHeight: 36,
   windowCornerRadius: 4,
   windowOffsetY: 0,
 

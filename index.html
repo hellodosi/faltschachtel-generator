@@ -9,8 +9,19 @@
     <div id="app">
       <aside class="sidebar">
         <header class="brand">
-          <div class="brand-title">Faltschachtel-Generator</div>
-          <div class="brand-sub">Papierdruck (PDF) · Plotter (SVG) · 3D-Druck (STL / 3MF)</div>
+          <div class="brand-row">
+            <div>
+              <div class="brand-title">Faltschachtel-Generator</div>
+              <div class="brand-sub">PDF · Plotter-SVG · 3D-Druck (STL / 3MF)</div>
+            </div>
+            <button
+              type="button"
+              id="btn-theme-toggle"
+              class="icon-btn"
+              title="Hell-/Dunkelmodus umschalten"
+              aria-label="Hell-/Dunkelmodus umschalten"
+            >🌙</button>
+          </div>
         </header>
 
         <form id="params-form" class="form" autocomplete="off">
@@ -32,7 +43,7 @@
               </label>
             </div>
             <p class="hint" id="mode-hint">
-              Bodenlaschen verdoppeln den Boden automatisch (je 50 %).
+              Papier/Karton: Mehrseitiges 1:1-PDF inkl. Kontroll-Maßstab. Bodenlaschen verdoppeln den Boden (je 50 %).
             </p>
           </section>
 
@@ -76,7 +87,7 @@
             <div class="row">
               <label for="thumbDiameter">Daumenlochdurchmesser</label>
               <div class="input-unit">
-                <input id="thumbDiameter" name="thumbDiameter" type="number" step="1" min="0" value="15" />
+                <input id="thumbDiameter" name="thumbDiameter" type="number" step="1" min="0" value="20" />
                 <span class="u-label">mm</span>
               </div>
             </div>
@@ -97,14 +108,14 @@
             <div class="row">
               <label for="glueAngle">Klebeflächenwinkel</label>
               <div class="input-unit">
-                <input id="glueAngle" name="glueAngle" type="number" step="1" min="45" max="90" value="80" />
+                <input id="glueAngle" name="glueAngle" type="number" step="1" min="30" max="90" value="60" />
                 <span>°</span>
               </div>
             </div>
             <div class="row">
               <label for="materialThickness">Materialdicke</label>
               <div class="input-unit">
-                <input id="materialThickness" name="materialThickness" type="number" step="0.1" min="0.1" value="1.2" />
+                <input id="materialThickness" name="materialThickness" type="number" step="0.1" min="0.1" value="0.5" />
                 <span class="u-label">mm</span>
               </div>
             </div>
@@ -130,14 +141,14 @@
               <div class="row">
                 <label for="windowWidth">Fensterbreite</label>
                 <div class="input-unit">
-                  <input id="windowWidth" name="windowWidth" type="number" step="1" min="2" value="26" />
+                  <input id="windowWidth" name="windowWidth" type="number" step="0.5" min="0" value="26" />
                   <span class="u-label">mm</span>
                 </div>
               </div>
               <div class="row">
                 <label for="windowHeight">Fensterhöhe</label>
                 <div class="input-unit">
-                  <input id="windowHeight" name="windowHeight" type="number" step="1" min="2" value="34" />
+                  <input id="windowHeight" name="windowHeight" type="number" step="0.5" min="0" value="36" />
                   <span class="u-label">mm</span>
                 </div>
               </div>
@@ -151,7 +162,7 @@
               <div class="row">
                 <label for="windowOffsetY">Vertikaler Versatz</label>
                 <div class="input-unit">
-                  <input id="windowOffsetY" name="windowOffsetY" type="number" step="1" value="0" />
+                  <input id="windowOffsetY" name="windowOffsetY" type="number" step="0.5" value="0" />
                   <span class="u-label">mm</span>
                 </div>
               </div>
@@ -160,7 +171,7 @@
           </section>
 
           <!-- 3D-Druck Einstellungen -->
-          <section class="section" id="section-3d">
+          <section class="section hidden" id="section-3d">
             <h2 class="section-title">3D-Druck &amp; Falzkanten</h2>
             <div class="row">
               <label for="foldThickness3D">Falzkantendicke</label>
@@ -195,21 +206,21 @@
 
           <!-- Seitengröße & Aufteilung -->
           <section class="section">
-            <h2 class="section-title">Seitengröße / Druckbett</h2>
+            <h2 class="section-title" id="page-section-title">Seitengröße</h2>
             <div class="row">
               <label for="pagePreset">Format</label>
               <select id="pagePreset" name="pagePreset"></select>
             </div>
             <div id="custom-page-fields" class="subfields hidden">
               <div class="row">
-                <label for="customPageWidth">Seitenbreite</label>
+                <label for="customPageWidth">Breite</label>
                 <div class="input-unit">
                   <input id="customPageWidth" name="customPageWidth" type="number" step="5" min="40" value="210" />
                   <span>mm</span>
                 </div>
               </div>
               <div class="row">
-                <label for="customPageHeight">Seitenhöhe</label>
+                <label for="customPageHeight">Höhe</label>
                 <div class="input-unit">
                   <input id="customPageHeight" name="customPageHeight" type="number" step="5" min="40" value="297" />
                   <span>mm</span>
@@ -247,15 +258,29 @@
 
           <div class="export-actions">
             <button type="button" id="btn-export-pdf" class="btn btn-primary">PDF (1:1)</button>
-            <button type="button" id="btn-export-svg" class="btn">SVG (Plotter)</button>
-            <button type="button" id="btn-export-stl" class="btn">STL</button>
-            <button type="button" id="btn-export-3mf" class="btn">3MF</button>
+            <button type="button" id="btn-export-svg" class="btn">SVG</button>
+            <button type="button" id="btn-export-stl" class="btn hidden">STL</button>
+            <button type="button" id="btn-export-3mf" class="btn hidden">3MF</button>
           </div>
         </div>
 
         <div class="status-bar" id="status-bar">
           <span id="status-summary">Initialisiere Geometrie-Engine…</span>
-          <button type="button" id="btn-reset-cam" class="btn-link hidden">Kamera zurücksetzen</button>
+          <div class="controls-3d hidden" id="controls-3d">
+            <div class="color-picker-group" title="Vorschau-Farbe wählen">
+              <span class="color-label">Farbe:</span>
+              <button type="button" class="swatch active" data-color="#8c96a6" style="background:#8c96a6" title="Neutralgrau"></button>
+              <button type="button" class="swatch" data-color="#334155" style="background:#334155" title="Anthrazit"></button>
+              <button type="button" class="swatch" data-color="#e5e7eb" style="background:#e5e7eb" title="Weiß"></button>
+              <button type="button" class="swatch" data-color="#3b82f6" style="background:#3b82f6" title="Blau"></button>
+              <button type="button" class="swatch" data-color="#ea580c" style="background:#ea580c" title="Orange"></button>
+              <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a" title="Grün"></button>
+              <input type="color" id="input-3d-color" value="#8c96a6" title="Eigene Farbe wählen" />
+            </div>
+            <span class="divider"></span>
+            <span id="plate-focus-hint" class="plate-hint hidden"></span>
+            <button type="button" id="btn-reset-cam" class="btn-link">Kamera zurücksetzen</button>
+          </div>
         </div>
 
         <div class="viewport">
